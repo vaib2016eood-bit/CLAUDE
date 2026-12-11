@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a7a4a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>КалБаланс — калории и макроси</title>
+<style>
+:root{
+  --bg:#f4f6f4; --card:#ffffff; --ink:#1c2420; --muted:#68766e;
+  --accent:#1a7a4a; --accent2:#e8f5ee; --line:#e3e8e4;
+  --prot:#3b7dd8; --fat:#e0a12f; --carb:#c95d63; --danger:#c0392b;
+  --r:14px; --shadow:0 1px 3px rgba(0,0,0,.08);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px}
+body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+button{font-family:inherit}
+h1,h2,h3{margin:0}
+.hidden{display:none!important}
+
+/* Header */
+header{background:var(--accent);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 12px;
+  position:sticky;top:0;z-index:20}
+header .ttl{font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px}
+header .ttl small{font-weight:400;opacity:.85;font-size:12px}
+#profbtn{margin-left:auto;background:rgba(255,255,255,.18);border:none;color:#fff;border-radius:16px;
+  padding:5px 12px;font-size:13px;cursor:pointer;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Date bar */
+.datebar{display:flex;align-items:center;justify-content:space-between;margin-top:8px}
+.datebar button{background:rgba(255,255,255,.18);border:none;color:#fff;border-radius:10px;
+  padding:6px 14px;font-size:16px;cursor:pointer}
+.datebar .dlabel{font-weight:600;font-size:15px;text-align:center;flex:1;cursor:pointer;position:relative}
+.datebar .dlabel:after{content:" ▾";font-size:11px;opacity:.7}
+#dpick{position:absolute;left:0;top:0;width:100%;height:100%;opacity:0;border:0;padding:0}
+
+/* Статистика */
+.statcard{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:14px;margin-top:12px}
+.statcard h3{font-size:15px;margin-bottom:10px}
+.cols{display:flex;align-items:flex-end;gap:6px;height:130px;margin-top:8px}
+.colw{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end}
+.colw .cv{font-size:10px;color:var(--muted);margin-bottom:2px}
+.colw i{display:block;width:100%;max-width:34px;background:var(--accent);border-radius:5px 5px 0 0;min-height:2px}
+.colw i.over{background:var(--danger)}
+.colw .cl{font-size:11px;color:var(--muted);margin-top:4px}
+.goalline{border-top:2px dashed var(--fat);position:relative;margin-top:-2px}
+.statrow{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.statrow:last-child{border-bottom:none}
+.statrow .sv{font-weight:600}
+.statrow .sm2{font-size:12px;color:var(--muted)}
+.profitem{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line);font-size:14px;gap:8px}
+.profitem:last-child{border-bottom:none}
+.profitem .cur{color:var(--accent);font-weight:700}
+.profitem button{background:none;border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12px;cursor:pointer;color:var(--muted)}
+
+/* Summary card */
+.summary{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);
+  margin:12px 12px 0;padding:14px}
+.kcalrow{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.kcalrow .big{font-size:26px;font-weight:800}
+.kcalrow .big span{font-size:14px;font-weight:500;color:var(--muted)}
+.kcalrow .left{font-size:13px;color:var(--muted);text-align:right}
+.bar{height:10px;background:var(--line);border-radius:6px;overflow:hidden;margin:4px 0 10px}
+.bar>i{display:block;height:100%;background:var(--accent);border-radius:6px;transition:width .3s}
+.bar>i.over{background:var(--danger)}
+.macros{display:flex;gap:10px}
+.macro{flex:1}
+.macro .ml{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;margin-bottom:3px}
+.macro .bar{height:7px;margin:0}
+.macro.p .bar>i{background:var(--prot)}
+.macro.f .bar>i{background:var(--fat)}
+.macro.c .bar>i{background:var(--carb)}
+
+/* Sections */
+main{padding:0 12px}
+.mealcard{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);margin-top:12px;overflow:hidden}
+.mealhead{display:flex;justify-content:space-between;align-items:center;padding:11px 14px;
+  border-bottom:1px solid var(--line)}
+.mealhead h3{font-size:15px}
+.mealhead .mk{font-size:13px;color:var(--muted)}
+.mealhead .addbtn{background:var(--accent2);color:var(--accent);border:none;border-radius:50%;
+  width:30px;height:30px;font-size:20px;line-height:1;cursor:pointer;margin-left:10px}
+.entry{display:flex;justify-content:space-between;align-items:center;padding:9px 14px;
+  border-bottom:1px solid var(--line);gap:8px}
+.entry:last-child{border-bottom:none}
+.entry .en{font-size:14px}
+.entry .eg{font-size:12px;color:var(--muted)}
+.entry .ek{font-size:14px;font-weight:600;white-space:nowrap}
+.entry .del{background:none;border:none;color:var(--muted);font-size:17px;cursor:pointer;padding:4px}
+.empty{padding:12px 14px;color:var(--muted);font-size:13px}
+
+/* Search */
+.searchbox{position:sticky;top:0;padding:12px 0 8px;background:var(--bg);z-index:10}
+.searchbox input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;
+  font-size:16px;background:var(--card);outline:none}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:8px 0 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:6px 12px;
+  font-size:13px;white-space:nowrap;cursor:pointer;color:var(--muted)}
+.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.fitem{background:var(--card);border-radius:12px;box-shadow:var(--shadow);padding:10px 14px;
+  margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;gap:8px}
+.fitem .fn{font-size:14px;font-weight:500}
+.fitem .fs{font-size:12px;color:var(--muted);margin-top:2px}
+.fitem .fk{font-weight:700;font-size:15px;white-space:nowrap}
+.fitem .fk small{font-weight:400;color:var(--muted)}
+.badge{display:inline-block;font-size:10px;padding:1px 7px;border-radius:8px;margin-right:5px;vertical-align:1px}
+.b-bg{background:#e8f0e8;color:#2e6b46}.b-gr{background:#e3ecf8;color:#2c5f9e}
+.b-tr{background:#f8ece3;color:#a05c1e}.b-pr{background:#eee;color:#666}.b-my{background:#f3e3f6;color:#8e44ad}
+
+/* Modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:flex;
+  align-items:flex-end;justify-content:center}
+.sheet{background:var(--card);border-radius:18px 18px 0 0;width:100%;max-width:520px;
+  padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:88vh;overflow-y:auto}
+.sheet h3{font-size:17px;margin-bottom:4px}
+.sheet .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+.gramrow{display:flex;gap:8px;align-items:center;margin:10px 0}
+.gramrow input{flex:1;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:17px;
+  text-align:center;outline:none}
+.gramrow span{font-size:14px;color:var(--muted)}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.quick button{border:1px solid var(--line);background:var(--bg);border-radius:9px;padding:7px 13px;
+  font-size:13px;cursor:pointer}
+.calcbox{background:var(--accent2);border-radius:12px;padding:12px;margin:10px 0;font-size:14px}
+.calcbox b{font-size:18px}
+.calcbox .cm{display:flex;gap:12px;margin-top:6px;font-size:13px;color:var(--muted)}
+.mealsel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.mealsel button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:11px;
+  font-size:14px;cursor:pointer}
+.mealsel button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.primary{width:100%;background:var(--accent);color:#fff;border:none;border-radius:12px;
+  padding:14px;font-size:16px;font-weight:600;cursor:pointer}
+.primary:disabled{opacity:.5}
+.ghost{width:100%;background:none;border:none;color:var(--muted);padding:12px;font-size:14px;cursor:pointer}
+
+/* Recipes */
+.reccard{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:14px;margin-top:12px}
+.reccard input[type=text],.reccard input[type=number]{width:100%;padding:10px;border:1px solid var(--line);
+  border-radius:10px;font-size:15px;margin-top:6px;outline:none}
+.ing{display:flex;justify-content:space-between;align-items:center;padding:7px 0;
+  border-bottom:1px dashed var(--line);font-size:14px;gap:8px}
+.ing .del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:16px}
+.lbl{font-size:13px;color:var(--muted);margin-top:10px;display:block}
+.row2{display:flex;gap:10px}
+.row2>div{flex:1}
+
+/* Goals */
+.goalcard{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;margin-top:12px}
+.goalcard h3{font-size:15px;margin-bottom:10px}
+.field{margin-bottom:10px}
+.field label{font-size:13px;color:var(--muted);display:block;margin-bottom:4px}
+.field input,.field select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;
+  font-size:15px;background:var(--card);outline:none}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;border:none;background:var(--card);padding:10px;font-size:14px;cursor:pointer}
+.seg button.on{background:var(--accent);color:#fff}
+
+/* Bottom nav */
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);
+  display:flex;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:none;padding:9px 0 7px;cursor:pointer;color:var(--muted);
+  font-size:11px;display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button.on{color:var(--accent);font-weight:600}
+nav button svg{width:22px;height:22px}
+.note{font-size:12px;color:var(--muted);text-align:center;padding:16px 20px;line-height:1.5}
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;
+  padding:10px 20px;border-radius:24px;font-size:14px;z-index:60;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="ttl">🥗 КалБаланс<button id="profbtn">👤</button></div>
+  <div class="datebar" id="datebar">
+    <button id="dprev">‹</button>
+    <div class="dlabel" id="dlabel"><span id="dtext">днес</span><input type="date" id="dpick"></div>
+    <button id="dnext">›</button>
+  </div>
+</header>
+
+<div class="summary" id="summary"></div>
+
+<main>
+  <section id="view-diary"></section>
+
+  <section id="view-search" class="hidden">
+    <div class="searchbox">
+      <input id="q" type="search" placeholder="Търси ястие или продукт… (напр. мусака, гирос, кебап)">
+      <div class="chips" id="cuisines">
+        <button class="chip on" data-g="all">Всички</button>
+        <button class="chip" data-g="bg">🇧🇬 Български</button>
+        <button class="chip" data-g="gr">🇬🇷 Гръцки</button>
+        <button class="chip" data-g="tr">🇹🇷 Турски</button>
+        <button class="chip" data-g="pr">Продукти</button>
+        <button class="chip" data-g="my">Мои рецепти</button>
+      </div>
+      <div class="chips" id="cats"></div>
+    </div>
+    <div id="results"></div>
+  </section>
+
+  <section id="view-recipes" class="hidden"></section>
+
+  <section id="view-stats" class="hidden"></section>
+
+  <section id="view-goals" class="hidden"></section>
+
+  <div class="note">Стойностите са осреднени на 100 г по стандартни рецепти и може да се различават от конкретното приготвяне. Приложението не е медицински съвет.</div>
+</main>
+
+<nav>
+  <button id="nav-diary" class="on">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+    Дневник</button>
+  <button id="nav-search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    Добави</button>
+  <button id="nav-recipes">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M5 8c0-2.8 2.2-5 5-5M19 8c0-2.8-2.2-5-5-5"/><path d="M5 8v13M19 8v13"/></svg>
+    Рецепти</button>
+  <button id="nav-stats">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>
+    Графики</button>
+  <button id="nav-goals">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>
+    Цели</button>
+</nav>
+
+<div id="modal"></div>
+<div class="toast" id="toast"></div>
+<script>
+// Български ястия — стойности на 100 г (осреднени по стандартни рецепти)
+// n=име, alt=алтернативни имена за търсене, g=кухня (bg/gr/tr/pr), t=категория, k=ккал, p=протеин, f=мазнини, c=въглехидрати
+const FOODS_BG = [
+// Супи
+{n:"Таратор",g:"bg",t:"супа",k:48,p:2.2,f:2.8,c:3.6},
+{n:"Боб чорба",g:"bg",t:"супа",k:91,p:4.8,f:2.4,c:13.2},
+{n:"Леща чорба",g:"bg",t:"супа",k:78,p:4.6,f:1.8,c:11.5},
+{n:"Пилешка супа",g:"bg",t:"супа",k:55,p:4.5,f:2.2,c:4.4},
+{n:"Супа топчета",g:"bg",t:"супа",k:72,p:4.8,f:3.4,c:5.6},
+{n:"Шкембе чорба",g:"bg",t:"супа",k:92,p:6.5,f:6.4,c:2.1},
+{n:"Гъбена супа",g:"bg",t:"супа",k:52,p:1.8,f:2.9,c:5.0},
+{n:"Картофена супа",g:"bg",t:"супа",k:58,p:1.6,f:1.9,c:9.1},
+{n:"Спаначена супа",g:"bg",t:"супа",k:46,p:2.4,f:2.1,c:4.6},
+{n:"Зеленчукова супа",g:"bg",t:"супа",k:38,p:1.4,f:1.2,c:5.8},
+{n:"Рибена чорба",g:"bg",t:"супа",k:64,p:6.2,f:2.6,c:3.8},
+{n:"Курбан чорба",g:"bg",t:"супа",k:82,p:6.8,f:4.2,c:4.6},
+{n:"Пача",g:"bg",t:"супа",k:110,p:9.5,f:7.6,c:0.8},
+{n:"Крем супа от тиквички",g:"bg",t:"супа",k:55,p:1.5,f:3.2,c:5.2},
+{n:"Крем супа от броколи",g:"bg",t:"супа",k:58,p:2.2,f:3.4,c:4.8},
+{n:"Свинска курбан чорба",g:"bg",t:"супа",k:88,p:6.4,f:5.2,c:4.2},
+{n:"Агнешка чорба",g:"bg",t:"супа",k:84,p:6.6,f:4.8,c:4.0},
+{n:"Зелева чорба",g:"bg",t:"супа",k:42,p:1.6,f:1.8,c:5.4},
+{n:"Пилешка супа с фиде",g:"bg",t:"супа",k:62,p:4.2,f:2.0,c:6.8},
+// Основни ястия
+{n:"Мусака с картофи",g:"bg",t:"основно",k:112,p:6.2,f:6.4,c:7.8},
+{n:"Мусака с тиквички",g:"bg",t:"основно",k:95,p:5.8,f:5.9,c:4.9},
+{n:"Пълнени чушки с ориз и кайма",g:"bg",t:"основно",k:98,p:5.4,f:4.6,c:9.0},
+{n:"Постни пълнени чушки (с ориз)",g:"bg",t:"основно",k:85,p:1.9,f:2.8,c:13.5},
+{n:"Лозови сарми",g:"bg",t:"основно",k:135,p:4.8,f:6.9,c:13.6},
+{n:"Зелеви сарми",g:"bg",t:"основно",k:105,p:5.2,f:5.1,c:10.0},
+{n:"Гювеч със свинско",g:"bg",t:"основно",k:96,p:6.6,f:4.9,c:6.4},
+{n:"Зеленчуков гювеч",g:"bg",t:"основно",k:62,p:1.8,f:3.0,c:7.6},
+{n:"Каварма",g:"bg",t:"основно",k:138,p:9.8,f:9.2,c:3.8},
+{n:"Кавърма в гърне",g:"bg",t:"основно",k:142,p:10.0,f:9.6,c:4.0},
+{n:"Кебап по селски",g:"bg",t:"основно",k:128,p:9.4,f:8.2,c:4.2},
+{n:"Пиле с ориз",g:"bg",t:"основно",k:142,p:9.6,f:5.4,c:14.0},
+{n:"Пиле с картофи на фурна",g:"bg",t:"основно",k:130,p:9.2,f:6.2,c:9.8},
+{n:"Свинско със зеле",g:"bg",t:"основно",k:118,p:8.6,f:7.8,c:3.6},
+{n:"Свинско с праз",g:"bg",t:"основно",k:122,p:8.8,f:8.0,c:4.0},
+{n:"Боб яхния",g:"bg",t:"основно",k:102,p:5.6,f:2.6,c:15.0},
+{n:"Леща яхния",g:"bg",t:"основно",k:92,p:5.4,f:2.2,c:13.6},
+{n:"Картофена яхния с месо",g:"bg",t:"основно",k:94,p:5.8,f:3.9,c:9.2},
+{n:"Постна картофена яхния",g:"bg",t:"основно",k:68,p:1.6,f:2.2,c:11.0},
+{n:"Пилешко фрикасе",g:"bg",t:"основно",k:118,p:10.2,f:7.0,c:3.2},
+{n:"Дроб сарма",g:"bg",t:"основно",k:148,p:8.4,f:7.6,c:11.6},
+{n:"Миш-маш",g:"bg",t:"основно",alt:"мишмаш",k:124,p:7.2,f:8.8,c:4.2},
+{n:"Сирене по шопски",g:"bg",t:"основно",k:196,p:11.4,f:15.2,c:3.8},
+{n:"Качамак",g:"bg",t:"основно",k:92,p:1.8,f:2.4,c:16.4},
+{n:"Качамак със сирене",g:"bg",t:"основно",k:158,p:6.2,f:8.4,c:15.6},
+{n:"Пататник",g:"bg",t:"основно",k:148,p:4.6,f:8.0,c:15.0},
+{n:"Родопски клин",g:"bg",t:"основно",k:170,p:6.4,f:8.8,c:16.8},
+{n:"Яйца по панагюрски",g:"bg",t:"основно",k:152,p:9.8,f:11.4,c:2.4},
+{n:"Пържени яйца на очи",g:"bg",t:"основно",k:196,p:13.6,f:15.3,c:0.8},
+{n:"Бъркани яйца",g:"bg",t:"основно",k:168,p:11.1,f:12.9,c:1.6},
+{n:"Омлет със сирене",g:"bg",t:"основно",k:205,p:13.0,f:16.2,c:1.8},
+{n:"Пържени тиквички",g:"bg",t:"основно",k:118,p:2.0,f:8.6,c:8.0},
+{n:"Тиквички с яйца и кисело мляко",g:"bg",t:"основно",k:98,p:4.4,f:6.6,c:5.6},
+{n:"Пълнени тиквички",g:"bg",t:"основно",k:88,p:5.0,f:4.4,c:7.2},
+{n:"Чушка бюрек",g:"bg",t:"основно",k:182,p:8.2,f:12.6,c:9.0},
+{n:"Кашкавал пане",g:"bg",t:"основно",k:312,p:15.8,f:22.4,c:11.2},
+{n:"Пържени картофи",g:"bg",t:"основно",k:268,p:3.4,f:14.2,c:32.0},
+{n:"Печени картофи",g:"bg",t:"основно",k:94,p:2.0,f:0.2,c:21.2},
+{n:"Картофено пюре",g:"bg",t:"основно",k:104,p:2.1,f:4.2,c:14.6},
+{n:"Картофи соте",g:"bg",t:"основно",k:126,p:2.0,f:5.8,c:16.8},
+{n:"Зелен фасул яхния",g:"bg",t:"основно",k:58,p:2.2,f:2.4,c:7.0},
+{n:"Гъби с масло",g:"bg",t:"основно",k:88,p:2.6,f:7.6,c:3.0},
+{n:"Ориз със зеленчуци",g:"bg",t:"основно",k:118,p:2.4,f:3.0,c:20.6},
+{n:"Тиквички с ориз",g:"bg",t:"основно",k:82,p:1.8,f:2.6,c:13.0},
+{n:"Спанак с ориз",g:"bg",t:"основно",k:74,p:2.2,f:2.4,c:11.2},
+{n:"Зеле с ориз",g:"bg",t:"основно",k:76,p:1.7,f:2.5,c:12.2},
+{n:"Пиле жулиен",g:"bg",t:"основно",k:145,p:10.6,f:9.6,c:3.6},
+{n:"Пилешки дробчета по селски",g:"bg",t:"основно",k:128,p:14.2,f:6.4,c:3.4},
+{n:"Свински джолан печен",g:"bg",t:"основно",k:220,p:20.4,f:15.0,c:0.4},
+{n:"Агнешко печено",g:"bg",t:"основно",k:235,p:22.0,f:16.0,c:0},
+{n:"Агнешко с дроб сарма",g:"bg",t:"основно",k:172,p:12.2,f:9.8,c:9.0},
+{n:"Пълнен шаран",g:"bg",t:"основно",k:158,p:13.4,f:8.6,c:6.4},
+{n:"Макарони на фурна",g:"bg",t:"основно",k:182,p:7.4,f:6.8,c:23.6},
+{n:"Спагети с кайма (болонезе)",g:"bg",t:"основно",k:150,p:7.8,f:5.2,c:18.4},
+{n:"Мекици",g:"bg",t:"тестено",k:330,p:6.8,f:15.4,c:41.0},
+{n:"Катино мезе",g:"bg",t:"основно",k:185,p:13.6,f:13.4,c:2.4},
+// Скара
+{n:"Кебапче",g:"bg",t:"скара",k:272,p:14.8,f:22.4,c:1.8},
+{n:"Кюфте",g:"bg",t:"скара",k:280,p:14.6,f:23.2,c:2.6},
+{n:"Карначе",g:"bg",t:"скара",k:302,p:14.0,f:26.6,c:1.2},
+{n:"Свинска пържола (врат)",g:"bg",t:"скара",k:252,p:24.0,f:17.2,c:0},
+{n:"Свински котлет",g:"bg",t:"скара",k:218,p:25.0,f:13.0,c:0},
+{n:"Пилешко шишче",g:"bg",t:"скара",k:168,p:24.6,f:7.4,c:1.0},
+{n:"Свинско шишче",g:"bg",t:"скара",k:224,p:20.8,f:15.4,c:1.0},
+{n:"Пилешка пържола на скара",g:"bg",t:"скара",k:150,p:26.0,f:4.8,c:0},
+{n:"Пилешки крилца на скара",g:"bg",t:"скара",k:255,p:22.8,f:18.0,c:0.4},
+{n:"Телешко кюфте",g:"bg",t:"скара",k:235,p:17.4,f:17.6,c:2.0},
+{n:"Скумрия на скара",g:"bg",t:"скара",k:220,p:20.6,f:15.2,c:0},
+{n:"Пъстърва на скара",g:"bg",t:"скара",k:148,p:20.8,f:7.0,c:0},
+{n:"Цаца пържена",g:"bg",t:"основно",k:252,p:17.2,f:18.4,c:5.2},
+{n:"Сафрид пържен",g:"bg",t:"основно",k:210,p:19.0,f:13.2,c:4.0},
+// Салати и разядки
+{n:"Шопска салата",g:"bg",t:"салата",k:88,p:3.8,f:6.4,c:4.4},
+{n:"Овчарска салата",g:"bg",t:"салата",k:118,p:6.2,f:8.6,c:4.2},
+{n:"Снежанка",g:"bg",t:"салата",k:108,p:4.6,f:8.4,c:3.8},
+{n:"Мешана салата",g:"bg",t:"салата",k:58,p:1.2,f:4.2,c:4.4},
+{n:"Салата зеле и моркови",g:"bg",t:"салата",k:48,p:1.0,f:2.8,c:5.2},
+{n:"Катък",g:"bg",t:"разядка",k:196,p:6.8,f:17.6,c:3.4},
+{n:"Кьопоолу",g:"bg",t:"разядка",k:98,p:1.6,f:7.8,c:5.6},
+{n:"Лютеница",g:"bg",t:"разядка",k:92,p:1.8,f:4.4,c:11.6},
+{n:"Руска салата",g:"bg",t:"салата",k:218,p:3.8,f:18.6,c:8.8},
+{n:"Салата от печени чушки",g:"bg",t:"салата",k:74,p:1.4,f:5.0,c:6.2},
+{n:"Зелена салата с яйце",g:"bg",t:"салата",k:68,p:3.6,f:4.8,c:2.6},
+{n:"Картофена салата",g:"bg",t:"салата",k:128,p:1.9,f:6.6,c:15.6},
+{n:"Млечна салата",g:"bg",t:"салата",k:132,p:4.4,f:10.8,c:4.4},
+{n:"Туршия (царска)",g:"bg",t:"салата",k:32,p:0.9,f:0.3,c:6.4},
+{n:"Кисело зеле",g:"bg",t:"салата",k:19,p:0.9,f:0.1,c:4.0},
+// Тестени и закуски
+{n:"Баница със сирене",g:"bg",t:"тестено",k:334,p:9.8,f:20.6,c:28.4},
+{n:"Баница със спанак",g:"bg",t:"тестено",k:252,p:7.2,f:14.8,c:23.2},
+{n:"Тиквеник",g:"bg",t:"тестено",k:255,p:4.2,f:10.4,c:36.8},
+{n:"Тутманик",g:"bg",t:"тестено",k:348,p:9.4,f:19.0,c:34.6},
+{n:"Милинки",g:"bg",t:"тестено",k:302,p:8.6,f:13.8,c:36.4},
+{n:"Погача",g:"bg",t:"тестено",k:282,p:7.6,f:6.4,c:48.2},
+{n:"Козунак",g:"bg",t:"десерт",k:332,p:7.8,f:12.2,c:47.8},
+{n:"Принцеса с кайма",g:"bg",t:"тестено",k:268,p:11.2,f:13.4,c:25.6},
+{n:"Принцеса със сирене",g:"bg",t:"тестено",k:288,p:10.8,f:15.6,c:26.4},
+{n:"Пица (средно)",g:"bg",t:"тестено",k:255,p:10.4,f:9.8,c:31.6},
+{n:"Дюнер сандвич (пилешки)",g:"bg",t:"тестено",k:212,p:11.8,f:8.4,c:22.6},
+{n:"Сандвич с шунка и кашкавал",g:"bg",t:"тестено",k:262,p:11.6,f:11.0,c:29.0},
+{n:"Пърленка",g:"bg",t:"тестено",k:290,p:8.0,f:5.6,c:51.0},
+{n:"Пърленка с масло и чесън",g:"bg",t:"тестено",k:330,p:7.8,f:12.4,c:47.0},
+// Десерти
+{n:"Мляко с ориз",g:"bg",t:"десерт",k:112,p:3.2,f:2.8,c:18.6},
+{n:"Крем карамел",g:"bg",t:"десерт",k:128,p:4.4,f:4.2,c:18.6},
+{n:"Палачинка с мармалад",g:"bg",t:"десерт",k:228,p:5.6,f:7.2,c:35.4},
+{n:"Палачинка с шоколад",g:"bg",t:"десерт",k:262,p:5.8,f:10.6,c:36.6},
+{n:"Бисквитена торта",g:"bg",t:"десерт",k:328,p:5.4,f:17.8,c:37.6},
+{n:"Торта Гараш",g:"bg",t:"десерт",k:402,p:6.8,f:26.4,c:34.2},
+{n:"Еклер",g:"bg",t:"десерт",k:262,p:6.2,f:16.4,c:22.6},
+{n:"Кекс",g:"bg",t:"десерт",k:350,p:5.8,f:15.2,c:48.4},
+{n:"Ашуре (жито)",g:"bg",t:"десерт",k:152,p:3.0,f:2.6,c:29.8},
+{n:"Тиква печена с мед и орехи",g:"bg",t:"десерт",k:96,p:1.4,f:3.2,c:16.2}
+];
+// Гръцки и турски ястия — стойности на 100 г (осреднени по стандартни рецепти)
+const FOODS_GR = [
+{n:"Мусака (гръцка, с бешамел)",g:"gr",t:"основно",alt:"мусакас moussaka",k:142,p:7.0,f:9.2,c:7.4},
+{n:"Пастицио",g:"gr",t:"основно",alt:"pastitsio",k:162,p:8.4,f:8.2,c:14.2},
+{n:"Сувлаки пилешко",g:"gr",t:"скара",alt:"souvlaki",k:165,p:24.0,f:7.0,c:1.2},
+{n:"Сувлаки свинско",g:"gr",t:"скара",alt:"souvlaki",k:222,p:21.0,f:15.0,c:1.2},
+{n:"Гирос пилешки",g:"gr",t:"основно",alt:"gyros",k:182,p:20.6,f:10.6,c:1.6},
+{n:"Гирос свински",g:"gr",t:"основно",alt:"gyros",k:228,p:18.8,f:16.6,c:1.6},
+{n:"Гирос в питка (с дзадзики и картофки)",g:"gr",t:"тестено",alt:"gyros pita",k:222,p:11.4,f:10.2,c:21.8},
+{n:"Дзадзики",g:"gr",t:"разядка",alt:"tzatziki цацики",k:94,p:3.4,f:7.2,c:3.8},
+{n:"Гръцка салата (хорятики)",g:"gr",t:"салата",alt:"horiatiki",k:108,p:3.6,f:8.8,c:4.2},
+{n:"Спанакопита",g:"gr",t:"тестено",alt:"spanakopita",k:242,p:7.0,f:14.6,c:21.0},
+{n:"Тиропита",g:"gr",t:"тестено",alt:"tiropita",k:302,p:9.6,f:19.4,c:22.4},
+{n:"Долмадакя (постни лозови сарми)",g:"gr",t:"основно",alt:"dolmadakia",k:152,p:2.6,f:8.2,c:17.0},
+{n:"Клефтико (агнешко)",g:"gr",t:"основно",alt:"kleftiko",k:172,p:15.8,f:11.0,c:2.4},
+{n:"Стифадо (телешко с лук)",g:"gr",t:"основно",alt:"stifado",k:124,p:10.8,f:6.6,c:5.4},
+{n:"Гемиста (пълнени домати)",g:"gr",t:"основно",alt:"gemista йемиста",k:108,p:2.4,f:4.6,c:14.4},
+{n:"Фасолада (бобена супа)",g:"gr",t:"супа",alt:"fasolada",k:92,p:4.8,f:2.8,c:12.8},
+{n:"Факес (леща по гръцки)",g:"gr",t:"супа",alt:"fakes",k:84,p:5.0,f:2.0,c:12.4},
+{n:"Авголемоно (пилешка супа с яйце и лимон)",g:"gr",t:"супа",alt:"avgolemono",k:72,p:5.2,f:2.8,c:6.0},
+{n:"Калмари пържени",g:"gr",t:"основно",alt:"kalamari каламари",k:182,p:15.2,f:9.4,c:8.8},
+{n:"Октопод на скара",g:"gr",t:"скара",alt:"htapodi хтаподи",k:102,p:17.8,f:2.4,c:2.6},
+{n:"Гаврос пържен (хамсия)",g:"gr",t:"основно",alt:"gavros",k:232,p:18.4,f:15.4,c:5.0},
+{n:"Мидии саганаки",g:"gr",t:"основно",alt:"saganaki",k:138,p:11.2,f:7.4,c:5.8},
+{n:"Скариди саганаки",g:"gr",t:"основно",alt:"saganaki",k:132,p:12.6,f:7.2,c:4.4},
+{n:"Саганаки (пържено сирене)",g:"gr",t:"основно",alt:"saganaki",k:328,p:16.4,f:26.2,c:8.0},
+{n:"Мелидзаносалата (патладжанова разядка)",g:"gr",t:"разядка",alt:"melitzanosalata",k:118,p:1.8,f:9.6,c:6.2},
+{n:"Тарамосалата",g:"gr",t:"разядка",alt:"taramosalata",k:268,p:4.2,f:24.6,c:8.4},
+{n:"Кефтедес (гръцки кюфтета)",g:"gr",t:"основно",alt:"keftedes",k:248,p:14.4,f:18.0,c:5.8},
+{n:"Бифтеки (пълнено кюфте с фета)",g:"gr",t:"скара",alt:"bifteki",k:232,p:16.2,f:17.0,c:3.4},
+{n:"Контосувли",g:"gr",t:"скара",alt:"kontosouvli",k:242,p:20.4,f:17.4,c:0.8},
+{n:"Суцукакя (кюфтета в доматен сос)",g:"gr",t:"основно",alt:"soutzoukakia",k:172,p:10.8,f:11.6,c:6.2},
+{n:"Ярос плаки (риба с домати на фурна)",g:"gr",t:"основно",alt:"psari plaki",k:118,p:12.4,f:5.6,c:4.8},
+{n:"Хтаподи ксидато (октопод с оцет)",g:"gr",t:"салата",k:96,p:16.2,f:2.2,c:3.0},
+{n:"Фета саганаки с мед и сусам",g:"gr",t:"основно",k:340,p:13.4,f:25.8,c:14.2},
+{n:"Питa сувлаки (пилешко)",g:"gr",t:"тестено",k:208,p:13.6,f:8.0,c:21.0},
+{n:"Мусака вегетарианска",g:"gr",t:"основно",k:98,p:3.2,f:5.8,c:8.6},
+{n:"Бриам (печени зеленчуци)",g:"gr",t:"основно",alt:"briam",k:78,p:1.6,f:4.6,c:8.2},
+{n:"Йемиста с кайма",g:"gr",t:"основно",k:118,p:6.0,f:5.6,c:10.8},
+{n:"Галактобуреко",g:"gr",t:"десерт",alt:"galaktoboureko",k:282,p:5.4,f:13.2,c:36.0},
+{n:"Лукумадес (медени понички)",g:"gr",t:"десерт",alt:"loukoumades",k:332,p:5.0,f:14.6,c:45.6},
+{n:"Гръцко кисело мляко с мед и орехи",g:"gr",t:"десерт",k:162,p:6.2,f:8.4,c:16.2},
+{n:"Ризогало (мляко с ориз по гръцки)",g:"gr",t:"десерт",alt:"rizogalo",k:116,p:3.2,f:2.6,c:20.2},
+{n:"Гръцко кисело мляко 10%",g:"gr",t:"млечно",k:130,p:4.8,f:10.0,c:4.6},
+{n:"Гръцко кисело мляко 2%",g:"gr",t:"млечно",k:73,p:9.0,f:2.0,c:4.9},
+{n:"Фета",g:"gr",t:"млечно",alt:"feta",k:264,p:14.2,f:21.3,c:4.1},
+{n:"Халуми на скара",g:"gr",t:"основно",alt:"halloumi",k:322,p:21.0,f:25.0,c:2.6},
+{n:"Питка гръцка (пита)",g:"gr",t:"тестено",alt:"pita",k:275,p:9.1,f:1.2,c:55.7}
+];
+const FOODS_TR = [
+{n:"Адана кебап",g:"tr",t:"скара",alt:"adana kebab",k:252,p:16.0,f:20.0,c:1.6},
+{n:"Урфа кебап",g:"tr",t:"скара",alt:"urfa kebab",k:238,p:16.4,f:18.2,c:1.6},
+{n:"Искендер кебап",g:"tr",t:"основно",alt:"iskender",k:182,p:11.6,f:11.0,c:9.2},
+{n:"Дюнер пилешки",g:"tr",t:"основно",alt:"дюнер doner",k:192,p:19.8,f:11.4,c:2.2},
+{n:"Дюнер телешки",g:"tr",t:"основно",alt:"doner",k:216,p:18.6,f:14.8,c:2.4},
+{n:"Дюнер в питка (пилешки)",g:"tr",t:"тестено",alt:"doner durum",k:228,p:12.6,f:9.8,c:23.0},
+{n:"Дюрюм (телешки)",g:"tr",t:"тестено",alt:"durum",k:242,p:12.0,f:11.6,c:22.8},
+{n:"Лахмаджун",g:"tr",t:"тестено",alt:"lahmacun",k:202,p:9.6,f:7.4,c:25.0},
+{n:"Пиде със сирене",g:"tr",t:"тестено",alt:"pide",k:282,p:10.8,f:11.6,c:33.8},
+{n:"Пиде с кайма",g:"tr",t:"тестено",alt:"pide",k:252,p:11.4,f:9.2,c:31.4},
+{n:"Кьофте (турски кюфтета)",g:"tr",t:"скара",alt:"kofte",k:258,p:15.6,f:19.4,c:4.0},
+{n:"Чи кьофте (постно)",g:"tr",t:"разядка",alt:"cig kofte",k:152,p:5.2,f:3.8,c:24.6},
+{n:"Манти (турски равиоли с кисело мляко)",g:"tr",t:"основно",alt:"manti",k:182,p:7.8,f:7.0,c:22.4},
+{n:"Имам баялдъ",g:"tr",t:"основно",alt:"imam bayildi имамбаялдъ",k:106,p:1.8,f:7.4,c:8.4},
+{n:"Карнъярък",g:"tr",t:"основно",alt:"karniyarik",k:128,p:6.2,f:8.0,c:8.2},
+{n:"Хюнкар бегенди",g:"tr",t:"основно",alt:"hunkar begendi",k:142,p:9.4,f:8.8,c:6.6},
+{n:"Мерджимек чорба (лещена)",g:"tr",t:"супа",alt:"mercimek",k:72,p:4.2,f:2.0,c:9.8},
+{n:"Яйла чорба (с кисело мляко)",g:"tr",t:"супа",alt:"yayla",k:62,p:2.6,f:2.8,c:6.8},
+{n:"Тархана чорба",g:"tr",t:"супа",alt:"tarhana",k:66,p:2.8,f:2.0,c:9.4},
+{n:"Ишкембе чорба",g:"tr",t:"супа",alt:"iskembe",k:90,p:6.2,f:6.4,c:2.2},
+{n:"Ориз пилаф (турски)",g:"tr",t:"основно",alt:"pilav",k:162,p:2.8,f:5.2,c:26.2},
+{n:"Булгур пилаф",g:"tr",t:"основно",alt:"bulgur pilav",k:142,p:3.8,f:4.0,c:23.4},
+{n:"Кузу тандър (агнешко)",g:"tr",t:"основно",alt:"kuzu tandir",k:225,p:20.2,f:15.8,c:0.6},
+{n:"Пилич шиш (пилешко шишче)",g:"tr",t:"скара",alt:"tavuk sis",k:168,p:24.2,f:7.2,c:1.2},
+{n:"Бейти кебап",g:"tr",t:"основно",alt:"beyti",k:238,p:13.8,f:16.2,c:9.4},
+{n:"Долма (пълнени чушки по турски)",g:"tr",t:"основно",alt:"dolma",k:112,p:4.6,f:5.4,c:11.6},
+{n:"Ялънджъ долма (постна)",g:"tr",t:"основно",alt:"yalanci dolma",k:132,p:2.4,f:6.6,c:16.2},
+{n:"Бьорек със сирене",g:"tr",t:"тестено",alt:"borek бюрек",k:298,p:9.2,f:17.6,c:26.0},
+{n:"Су бьорек",g:"tr",t:"тестено",alt:"su boregi",k:252,p:10.0,f:14.2,c:21.4},
+{n:"Симит",g:"tr",t:"тестено",alt:"simit",k:333,p:10.0,f:7.2,c:56.8},
+{n:"Гьозлеме със сирене и спанак",g:"tr",t:"тестено",alt:"gozleme",k:248,p:8.8,f:11.4,c:27.8},
+{n:"Менемен",g:"tr",t:"основно",alt:"menemen",k:108,p:5.4,f:7.8,c:4.6},
+{n:"Пилаки (боб със зехтин)",g:"tr",t:"основно",alt:"pilaki",k:102,p:4.4,f:4.6,c:11.4},
+{n:"Хайдари (разядка с кисело мляко)",g:"tr",t:"разядка",alt:"haydari",k:128,p:4.8,f:10.0,c:4.6},
+{n:"Езме (люта доматена разядка)",g:"tr",t:"разядка",alt:"ezme аджика",k:78,p:1.8,f:4.6,c:8.0},
+{n:"Хумус",g:"tr",t:"разядка",alt:"humus",k:172,p:6.6,f:10.4,c:13.6},
+{n:"Пача чорба",g:"tr",t:"супа",alt:"kelle paca",k:112,p:9.4,f:7.8,c:1.0},
+{n:"Кокореч",g:"tr",t:"основно",alt:"kokorec",k:225,p:15.4,f:17.4,c:1.4},
+{n:"Тавук гювеч (пиле на глинен съд)",g:"tr",t:"основно",alt:"tavuk guvec",k:118,p:11.2,f:5.8,c:5.0},
+{n:"Кебап в хартия (кагът кебабъ)",g:"tr",t:"основно",alt:"kagit kebabi",k:165,p:14.6,f:10.6,c:3.2},
+{n:"Айрян",g:"tr",t:"напитка",alt:"ayran",k:36,p:1.7,f:1.5,c:2.9},
+{n:"Боза",g:"tr",t:"напитка",alt:"boza",k:96,p:1.0,f:0.4,c:22.4},
+{n:"Шалгам (сок от ряпа)",g:"tr",t:"напитка",alt:"salgam",k:12,p:0.6,f:0.1,c:2.2},
+{n:"Баклава с орехи",g:"tr",t:"десерт",alt:"baklava",k:428,p:6.6,f:26.0,c:43.6},
+{n:"Баклава с шамфъстък",g:"tr",t:"десерт",alt:"fistikli baklava",k:442,p:7.8,f:28.2,c:41.8},
+{n:"Кюнефе",g:"tr",t:"десерт",alt:"kunefe",k:352,p:7.6,f:18.4,c:40.2},
+{n:"Локум",g:"tr",t:"десерт",alt:"lokum",k:328,p:0.2,f:0.2,c:81.4},
+{n:"Тахан халва",g:"tr",t:"десерт",alt:"halva",k:516,p:12.0,f:31.6,c:47.6},
+{n:"Сютлач (печено мляко с ориз)",g:"tr",t:"десерт",alt:"sutlac",k:114,p:3.4,f:2.8,c:19.0},
+{n:"Кадаиф",g:"tr",t:"десерт",alt:"kadayif",k:378,p:5.2,f:19.6,c:46.4},
+{n:"Ревани",g:"tr",t:"десерт",alt:"revani",k:330,p:4.6,f:11.2,c:54.2},
+{n:"Тулумба",g:"tr",t:"десерт",alt:"tulumba",k:396,p:3.6,f:18.4,c:55.0},
+{n:"Ашуре",g:"tr",t:"десерт",alt:"asure",k:150,p:2.8,f:2.4,c:30.0},
+{n:"Дондурма (турски сладолед)",g:"tr",t:"десерт",alt:"dondurma",k:202,p:4.2,f:8.6,c:27.2},
+{n:"Пишмание",g:"tr",t:"десерт",alt:"pismaniye",k:462,p:5.4,f:18.2,c:70.4},
+{n:"Кестане шекери (захаросани кестени)",g:"tr",t:"десерт",alt:"kestane sekeri",k:302,p:2.4,f:1.6,c:70.8},
+{n:"Гювеч по турски (етли гювеч)",g:"tr",t:"основно",alt:"etli guvec",k:104,p:7.2,f:5.4,c:6.6},
+{n:"Кабак мюджвери (кюфтета от тиквички)",g:"tr",t:"основно",alt:"mucver",k:158,p:5.2,f:10.4,c:11.0},
+{n:"Чобан салата (овчарска по турски)",g:"tr",t:"салата",alt:"coban salatasi",k:52,p:1.4,f:3.4,c:4.6},
+{n:"Пияз (бобена салата)",g:"tr",t:"салата",alt:"piyaz",k:128,p:5.6,f:6.2,c:12.8},
+{n:"Кысър (салата с булгур)",g:"tr",t:"салата",alt:"kisir",k:148,p:3.8,f:6.0,c:20.2},
+{n:"Мюхаллеби (млечен крем)",g:"tr",t:"десерт",alt:"muhallebi",k:122,p:3.2,f:3.4,c:19.6},
+{n:"Гюллач",g:"tr",t:"десерт",alt:"gullac",k:162,p:3.8,f:5.2,c:25.4},
+{n:"Кайгана (турски омлет)",g:"tr",t:"основно",alt:"kaygana",k:172,p:9.8,f:12.2,c:5.4},
+{n:"Кумпир (пълнен печен картоф)",g:"tr",t:"основно",alt:"kumpir",k:142,p:4.6,f:6.2,c:17.2},
+{n:"Тост кашарлъ (турски тост с кашкавал)",g:"tr",t:"тестено",alt:"kasarli tost",k:288,p:12.2,f:12.8,c:30.6}
+];
+// Основни продукти — стойности на 100 г
+const FOODS_PR = [
+// Зеленчуци
+{n:"Домат",g:"pr",t:"зеленчук",k:18,p:0.9,f:0.2,c:3.9},
+{n:"Краставица",g:"pr",t:"зеленчук",k:15,p:0.7,f:0.1,c:3.6},
+{n:"Чушка червена (сурова)",g:"pr",t:"зеленчук",k:26,p:1.0,f:0.3,c:6.0},
+{n:"Чушка зелена (сурова)",g:"pr",t:"зеленчук",k:20,p:0.9,f:0.2,c:4.6},
+{n:"Печена чушка",g:"pr",t:"зеленчук",k:29,p:1.1,f:0.3,c:6.7},
+{n:"Лук (кромид)",g:"pr",t:"зеленчук",k:40,p:1.1,f:0.1,c:9.3},
+{n:"Зелен лук",g:"pr",t:"зеленчук",k:32,p:1.8,f:0.2,c:7.3},
+{n:"Чесън",g:"pr",t:"зеленчук",k:149,p:6.4,f:0.5,c:33.1},
+{n:"Картоф суров",g:"pr",t:"зеленчук",k:77,p:2.0,f:0.1,c:17.5},
+{n:"Картоф варен",g:"pr",t:"зеленчук",k:87,p:1.9,f:0.1,c:20.1},
+{n:"Морков",g:"pr",t:"зеленчук",k:41,p:0.9,f:0.2,c:9.6},
+{n:"Зеле бяло",g:"pr",t:"зеленчук",k:25,p:1.3,f:0.1,c:5.8},
+{n:"Червено зеле",g:"pr",t:"зеленчук",k:31,p:1.4,f:0.2,c:7.4},
+{n:"Спанак",g:"pr",t:"зеленчук",k:23,p:2.9,f:0.4,c:3.6},
+{n:"Тиквичка",g:"pr",t:"зеленчук",k:17,p:1.2,f:0.3,c:3.1},
+{n:"Патладжан",g:"pr",t:"зеленчук",k:25,p:1.0,f:0.2,c:5.9},
+{n:"Броколи",g:"pr",t:"зеленчук",k:34,p:2.8,f:0.4,c:6.6},
+{n:"Карфиол",g:"pr",t:"зеленчук",k:25,p:1.9,f:0.3,c:5.0},
+{n:"Тиква",g:"pr",t:"зеленчук",k:26,p:1.0,f:0.1,c:6.5},
+{n:"Зелен фасул (пресен)",g:"pr",t:"зеленчук",k:31,p:1.8,f:0.2,c:7.0},
+{n:"Грах (зелен)",g:"pr",t:"зеленчук",k:81,p:5.4,f:0.4,c:14.5},
+{n:"Царевица (варена)",g:"pr",t:"зеленчук",k:96,p:3.4,f:1.5,c:21.0},
+{n:"Гъби печурки",g:"pr",t:"зеленчук",k:22,p:3.1,f:0.3,c:3.3},
+{n:"Маруля",g:"pr",t:"зеленчук",k:15,p:1.4,f:0.2,c:2.9},
+{n:"Айсберг",g:"pr",t:"зеленчук",k:14,p:0.9,f:0.1,c:3.0},
+{n:"Рукола",g:"pr",t:"зеленчук",k:25,p:2.6,f:0.7,c:3.7},
+{n:"Репички",g:"pr",t:"зеленчук",k:16,p:0.7,f:0.1,c:3.4},
+{n:"Цвекло",g:"pr",t:"зеленчук",k:43,p:1.6,f:0.2,c:9.6},
+{n:"Целина (стъбло)",g:"pr",t:"зеленчук",k:16,p:0.7,f:0.2,c:3.0},
+{n:"Праз",g:"pr",t:"зеленчук",k:61,p:1.5,f:0.3,c:14.2},
+{n:"Магданоз",g:"pr",t:"зеленчук",k:36,p:3.0,f:0.8,c:6.3},
+{n:"Копър",g:"pr",t:"зеленчук",k:43,p:3.5,f:1.1,c:7.0},
+{n:"Авокадо",g:"pr",t:"зеленчук",k:160,p:2.0,f:14.7,c:8.5},
+{n:"Маслини",g:"pr",t:"зеленчук",k:145,p:1.0,f:15.3,c:3.8},
+{n:"Сладък картоф (батат)",g:"pr",t:"зеленчук",k:86,p:1.6,f:0.1,c:20.1},
+// Плодове
+{n:"Ябълка",g:"pr",t:"плод",k:52,p:0.3,f:0.2,c:13.8},
+{n:"Банан",g:"pr",t:"плод",k:89,p:1.1,f:0.3,c:22.8},
+{n:"Портокал",g:"pr",t:"плод",k:47,p:0.9,f:0.1,c:11.8},
+{n:"Мандарина",g:"pr",t:"плод",k:53,p:0.8,f:0.3,c:13.3},
+{n:"Лимон",g:"pr",t:"плод",k:29,p:1.1,f:0.3,c:9.3},
+{n:"Грозде",g:"pr",t:"плод",k:69,p:0.7,f:0.2,c:18.1},
+{n:"Праскова",g:"pr",t:"плод",k:39,p:0.9,f:0.3,c:9.5},
+{n:"Нектарина",g:"pr",t:"плод",k:44,p:1.1,f:0.3,c:10.6},
+{n:"Кайсия",g:"pr",t:"плод",k:48,p:1.4,f:0.4,c:11.1},
+{n:"Слива",g:"pr",t:"плод",k:46,p:0.7,f:0.3,c:11.4},
+{n:"Череша",g:"pr",t:"плод",k:63,p:1.1,f:0.2,c:16.0},
+{n:"Вишна",g:"pr",t:"плод",k:50,p:1.0,f:0.3,c:12.2},
+{n:"Ягода",g:"pr",t:"плод",k:32,p:0.7,f:0.3,c:7.7},
+{n:"Малина",g:"pr",t:"плод",k:52,p:1.2,f:0.7,c:11.9},
+{n:"Къпина",g:"pr",t:"плод",k:43,p:1.4,f:0.5,c:9.6},
+{n:"Боровинка",g:"pr",t:"плод",k:57,p:0.7,f:0.3,c:14.5},
+{n:"Диня",g:"pr",t:"плод",k:30,p:0.6,f:0.2,c:7.6},
+{n:"Пъпеш",g:"pr",t:"плод",k:34,p:0.8,f:0.2,c:8.2},
+{n:"Круша",g:"pr",t:"плод",k:57,p:0.4,f:0.1,c:15.2},
+{n:"Киви",g:"pr",t:"плод",k:61,p:1.1,f:0.5,c:14.7},
+{n:"Нар",g:"pr",t:"плод",k:83,p:1.7,f:1.2,c:18.7},
+{n:"Смокиня прясна",g:"pr",t:"плод",k:74,p:0.8,f:0.3,c:19.2},
+{n:"Смокини сушени",g:"pr",t:"плод",k:249,p:3.3,f:0.9,c:63.9},
+{n:"Фурми",g:"pr",t:"плод",k:277,p:1.8,f:0.2,c:75.0},
+{n:"Стафиди",g:"pr",t:"плод",k:299,p:3.1,f:0.5,c:79.2},
+{n:"Сушени кайсии",g:"pr",t:"плод",k:241,p:3.4,f:0.5,c:62.6},
+{n:"Сушени сини сливи",g:"pr",t:"плод",k:240,p:2.2,f:0.4,c:63.9},
+{n:"Ананас",g:"pr",t:"плод",k:50,p:0.5,f:0.1,c:13.1},
+{n:"Манго",g:"pr",t:"плод",k:60,p:0.8,f:0.4,c:15.0},
+{n:"Грейпфрут",g:"pr",t:"плод",k:42,p:0.8,f:0.1,c:10.7},
+// Меса и колбаси
+{n:"Пилешки гърди (сурови)",g:"pr",t:"месо",k:120,p:22.5,f:2.6,c:0},
+{n:"Пилешки гърди (печени)",g:"pr",t:"месо",k:165,p:31.0,f:3.6,c:0},
+{n:"Пилешки бут (с кожа)",g:"pr",t:"месо",k:211,p:17.3,f:15.3,c:0},
+{n:"Пилешки крилца",g:"pr",t:"месо",k:222,p:18.3,f:16.2,c:0},
+{n:"Пуешко филе",g:"pr",t:"месо",k:114,p:23.7,f:1.5,c:0},
+{n:"Свинска плешка",g:"pr",t:"месо",k:236,p:17.2,f:18.2,c:0},
+{n:"Свински врат",g:"pr",t:"месо",k:288,p:16.4,f:24.4,c:0},
+{n:"Свинско бон филе",g:"pr",t:"месо",k:143,p:20.7,f:6.2,c:0},
+{n:"Телешко месо (средно)",g:"pr",t:"месо",k:187,p:19.4,f:11.8,c:0},
+{n:"Телешки шол",g:"pr",t:"месо",k:135,p:21.2,f:5.1,c:0},
+{n:"Агнешко месо",g:"pr",t:"месо",k:234,p:17.0,f:18.0,c:0},
+{n:"Кайма смес (60/40)",g:"pr",t:"месо",k:278,p:15.8,f:23.6,c:0.4},
+{n:"Кайма телешка",g:"pr",t:"месо",k:215,p:18.6,f:15.4,c:0.2},
+{n:"Заешко месо",g:"pr",t:"месо",k:136,p:20.0,f:5.6,c:0},
+{n:"Пилешки дробчета",g:"pr",t:"месо",k:119,p:16.9,f:4.8,c:0.7},
+{n:"Телешки черен дроб",g:"pr",t:"месо",k:135,p:20.4,f:3.6,c:3.9},
+{n:"Суджук",g:"pr",t:"месо",k:378,p:20.6,f:32.4,c:1.4},
+{n:"Луканка",g:"pr",t:"месо",k:446,p:24.8,f:38.2,c:1.0},
+{n:"Шунка",g:"pr",t:"месо",k:112,p:17.6,f:4.0,c:1.2},
+{n:"Бекон",g:"pr",t:"месо",k:402,p:12.6,f:38.6,c:0.6},
+{n:"Наденица (свинска)",g:"pr",t:"месо",k:304,p:13.4,f:27.2,c:1.6},
+{n:"Пастърма",g:"pr",t:"месо",k:248,p:38.0,f:10.0,c:0.6},
+{n:"Кренвирш",g:"pr",t:"месо",k:282,p:10.8,f:25.6,c:2.2},
+{n:"Салам (траен)",g:"pr",t:"месо",k:352,p:17.8,f:30.6,c:1.4},
+{n:"Филе Елена",g:"pr",t:"месо",k:225,p:35.4,f:9.0,c:0.4},
+// Риба и морски дарове
+{n:"Скумрия (сурова)",g:"pr",t:"риба",k:205,p:18.6,f:13.9,c:0},
+{n:"Сьомга (сурова)",g:"pr",t:"риба",k:208,p:20.4,f:13.4,c:0},
+{n:"Риба тон (консерва във вода)",g:"pr",t:"риба",k:116,p:25.5,f:0.8,c:0},
+{n:"Риба тон (консерва в олио)",g:"pr",t:"риба",k:198,p:29.1,f:8.2,c:0},
+{n:"Ципура",g:"pr",t:"риба",k:100,p:19.8,f:2.0,c:0},
+{n:"Лаврак",g:"pr",t:"риба",k:97,p:18.4,f:2.0,c:0},
+{n:"Пъстърва",g:"pr",t:"риба",k:119,p:20.5,f:3.5,c:0},
+{n:"Херинга",g:"pr",t:"риба",k:158,p:18.0,f:9.0,c:0},
+{n:"Сардина (консерва в олио)",g:"pr",t:"риба",k:208,p:24.6,f:11.5,c:0},
+{n:"Скариди",g:"pr",t:"риба",k:85,p:20.1,f:0.5,c:0.2},
+{n:"Калмари (сурови)",g:"pr",t:"риба",k:92,p:15.6,f:1.4,c:3.1},
+{n:"Миди",g:"pr",t:"риба",k:86,p:11.9,f:2.2,c:3.7},
+{n:"Хек",g:"pr",t:"риба",k:78,p:17.0,f:0.9,c:0},
+{n:"Треска",g:"pr",t:"риба",k:82,p:17.8,f:0.7,c:0},
+{n:"Шаран",g:"pr",t:"риба",k:127,p:17.8,f:5.6,c:0},
+// Млечни и яйца
+{n:"Яйце (цяло, сурово)",g:"pr",t:"млечно",alt:"яйца",k:143,p:12.6,f:9.5,c:0.7},
+{n:"Яйце варено (1 бр ≈ 50 г)",g:"pr",t:"млечно",k:155,p:12.6,f:10.6,c:1.1},
+{n:"Белтък",g:"pr",t:"млечно",k:52,p:10.9,f:0.2,c:0.7},
+{n:"Жълтък",g:"pr",t:"млечно",k:322,p:15.9,f:26.5,c:3.6},
+{n:"Кисело мляко 2%",g:"pr",t:"млечно",k:51,p:3.5,f:2.0,c:4.7},
+{n:"Кисело мляко 3.6%",g:"pr",t:"млечно",k:66,p:3.4,f:3.6,c:4.6},
+{n:"Прясно мляко 3%",g:"pr",t:"млечно",k:60,p:3.2,f:3.0,c:4.7},
+{n:"Прясно мляко 1.5%",g:"pr",t:"млечно",k:47,p:3.3,f:1.5,c:4.9},
+{n:"Сирене бяло саламурено",g:"pr",t:"млечно",k:260,p:16.5,f:20.5,c:1.5},
+{n:"Кашкавал",g:"pr",t:"млечно",k:350,p:24.5,f:27.0,c:1.8},
+{n:"Извара",g:"pr",t:"млечно",k:105,p:12.5,f:4.5,c:3.5},
+{n:"Котидж сирене",g:"pr",t:"млечно",k:98,p:11.1,f:4.3,c:3.4},
+{n:"Крема сирене",g:"pr",t:"млечно",k:255,p:6.2,f:24.0,c:3.8},
+{n:"Моцарела",g:"pr",t:"млечно",k:280,p:22.2,f:20.3,c:2.2},
+{n:"Пармезан",g:"pr",t:"млечно",k:402,p:35.8,f:26.3,c:3.4},
+{n:"Заквасена сметана 20%",g:"pr",t:"млечно",k:206,p:2.8,f:20.0,c:3.4},
+{n:"Сладкарска сметана",g:"pr",t:"млечно",k:340,p:2.1,f:36.0,c:2.8},
+{n:"Масло (краве)",g:"pr",t:"млечно",k:717,p:0.9,f:81.1,c:0.1},
+{n:"Топено сирене",g:"pr",t:"млечно",k:282,p:12.4,f:24.6,c:3.6},
+{n:"Скир",g:"pr",t:"млечно",alt:"skyr",k:63,p:11.0,f:0.2,c:4.0},
+// Зърнени, хляб, бобови
+{n:"Хляб бял",g:"pr",t:"зърнени",k:265,p:8.8,f:3.2,c:49.4},
+{n:"Хляб пълнозърнест",g:"pr",t:"зърнени",k:247,p:12.4,f:3.4,c:41.4},
+{n:"Хляб ръжен",g:"pr",t:"зърнени",k:259,p:8.5,f:3.3,c:48.3},
+{n:"Питка",g:"pr",t:"зърнени",k:282,p:8.2,f:3.8,c:53.0},
+{n:"Ориз бял (варен)",g:"pr",t:"зърнени",k:130,p:2.7,f:0.3,c:28.2},
+{n:"Ориз бял (суров)",g:"pr",t:"зърнени",k:360,p:6.6,f:0.6,c:79.3},
+{n:"Ориз кафяв (варен)",g:"pr",t:"зърнени",k:112,p:2.3,f:0.8,c:23.5},
+{n:"Макарони/спагети (варени)",g:"pr",t:"зърнени",k:158,p:5.8,f:0.9,c:30.9},
+{n:"Макарони/спагети (сурови)",g:"pr",t:"зърнени",k:371,p:13.0,f:1.5,c:74.7},
+{n:"Булгур (варен)",g:"pr",t:"зърнени",k:83,p:3.1,f:0.2,c:18.6},
+{n:"Киноа (варена)",g:"pr",t:"зърнени",k:120,p:4.4,f:1.9,c:21.3},
+{n:"Овесени ядки",g:"pr",t:"зърнени",k:379,p:13.2,f:6.5,c:67.7},
+{n:"Мюсли",g:"pr",t:"зърнени",k:380,p:9.8,f:6.4,c:72.2},
+{n:"Корнфлейкс",g:"pr",t:"зърнени",k:378,p:6.9,f:0.9,c:84.1},
+{n:"Брашно бяло",g:"pr",t:"зърнени",k:364,p:10.3,f:1.0,c:76.3},
+{n:"Царевично брашно",g:"pr",t:"зърнени",k:361,p:6.9,f:3.9,c:76.9},
+{n:"Кус-кус (варен)",g:"pr",t:"зърнени",k:112,p:3.8,f:0.2,c:23.2},
+{n:"Елда (варена)",g:"pr",t:"зърнени",k:92,p:3.4,f:0.6,c:19.9},
+{n:"Лаваш",g:"pr",t:"зърнени",k:275,p:9.1,f:1.2,c:55.7},
+{n:"Тортила пшенична",g:"pr",t:"зърнени",k:310,p:8.3,f:7.7,c:52.0},
+{n:"Боб зрял (варен)",g:"pr",t:"зърнени",k:127,p:8.7,f:0.5,c:22.8},
+{n:"Леща (варена)",g:"pr",t:"зърнени",k:116,p:9.0,f:0.4,c:20.1},
+{n:"Нахут (варен)",g:"pr",t:"зърнени",k:164,p:8.9,f:2.6,c:27.4},
+{n:"Грис",g:"pr",t:"зърнени",k:360,p:12.7,f:1.1,c:72.8},
+// Ядки и семена
+{n:"Орехи",g:"pr",t:"ядки",k:654,p:15.2,f:65.2,c:13.7},
+{n:"Бадеми",g:"pr",t:"ядки",k:579,p:21.2,f:49.9,c:21.6},
+{n:"Лешници",g:"pr",t:"ядки",k:628,p:15.0,f:60.8,c:16.7},
+{n:"Кашу",g:"pr",t:"ядки",k:553,p:18.2,f:43.9,c:30.2},
+{n:"Фъстъци печени",g:"pr",t:"ядки",k:585,p:24.4,f:49.7,c:21.5},
+{n:"Шамфъстък",g:"pr",t:"ядки",k:562,p:20.2,f:45.4,c:27.5},
+{n:"Слънчогледови семки",g:"pr",t:"ядки",k:584,p:20.8,f:51.5,c:20.0},
+{n:"Тиквени семки",g:"pr",t:"ядки",k:559,p:30.2,f:49.1,c:10.7},
+{n:"Тахан (сусамов)",g:"pr",t:"ядки",k:595,p:17.0,f:53.8,c:21.2},
+{n:"Фъстъчено масло",g:"pr",t:"ядки",k:588,p:25.1,f:50.4,c:19.6},
+{n:"Чиа семена",g:"pr",t:"ядки",k:486,p:16.5,f:30.7,c:42.1},
+{n:"Ленено семе",g:"pr",t:"ядки",k:534,p:18.3,f:42.2,c:28.9},
+// Мазнини, сосове, подсладители
+{n:"Олио (слънчогледово)",g:"pr",t:"друго",k:884,p:0,f:100,c:0},
+{n:"Зехтин",g:"pr",t:"друго",k:884,p:0,f:100,c:0},
+{n:"Мед",g:"pr",t:"друго",k:304,p:0.3,f:0,c:82.4},
+{n:"Захар",g:"pr",t:"друго",k:387,p:0,f:0,c:99.8},
+{n:"Шоколад млечен",g:"pr",t:"друго",k:535,p:7.7,f:29.7,c:59.4},
+{n:"Шоколад черен 70%",g:"pr",t:"друго",k:598,p:7.8,f:42.6,c:45.9},
+{n:"Конфитюр",g:"pr",t:"друго",k:250,p:0.4,f:0.1,c:64.0},
+{n:"Кетчуп",g:"pr",t:"друго",k:101,p:1.0,f:0.1,c:25.8},
+{n:"Майонеза",g:"pr",t:"друго",k:680,p:1.0,f:74.9,c:0.6},
+{n:"Горчица",g:"pr",t:"друго",k:66,p:4.4,f:4.0,c:5.8},
+{n:"Сладолед (млечен)",g:"pr",t:"друго",k:207,p:3.5,f:11.0,c:23.6},
+{n:"Бисквити обикновени",g:"pr",t:"друго",k:437,p:7.5,f:14.0,c:71.0},
+{n:"Вафла",g:"pr",t:"друго",k:520,p:6.0,f:28.0,c:62.0},
+{n:"Чипс картофен",g:"pr",t:"друго",k:536,p:6.6,f:34.6,c:50.8},
+// Напитки
+{n:"Кока-кола",g:"pr",t:"напитка",k:42,p:0,f:0,c:10.6},
+{n:"Сок портокал (100%)",g:"pr",t:"напитка",k:45,p:0.7,f:0.2,c:10.4},
+{n:"Бира светла",g:"pr",t:"напитка",k:43,p:0.5,f:0,c:3.6},
+{n:"Вино червено",g:"pr",t:"напитка",k:85,p:0.1,f:0,c:2.6},
+{n:"Вино бяло",g:"pr",t:"напитка",k:82,p:0.1,f:0,c:2.6},
+{n:"Ракия",g:"pr",t:"напитка",k:231,p:0,f:0,c:0.1},
+{n:"Узо",g:"pr",t:"напитка",alt:"ouzo",k:274,p:0,f:0,c:11.0},
+{n:"Ракъ (турска)",g:"pr",t:"напитка",alt:"raki",k:235,p:0,f:0,c:0},
+{n:"Кафе с мляко и захар",g:"pr",t:"напитка",k:38,p:1.2,f:1.2,c:5.6},
+{n:"Кафе еспресо (без захар)",g:"pr",t:"напитка",k:2,p:0.1,f:0,c:0.3},
+{n:"Чай (без захар)",g:"pr",t:"напитка",k:1,p:0,f:0,c:0.2}
+];
+const FOODS = FOODS_BG.concat(FOODS_GR, FOODS_TR, FOODS_PR);
+</script>
+<script>
+/* ================= КалБаланс — логика ================= */
+(function(){
+"use strict";
+
+/* ---------- съхранение (localStorage с резервен вариант в паметта) ---------- */
+var MEM = {};
+function stGet(k){ try{ return localStorage.getItem(k); }catch(e){ return MEM[k]||null; } }
+function stSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){ MEM[k]=v; } }
+
+function newProfile(name){
+  return {name:name||"Профил",
+    goal:{kcal:2000, p:100, f:70, c:250},
+    prof:{sex:"m", age:35, h:175, w:80, act:1.4, aim:0},
+    days:{},        // "2026-07-27": {b:[],l:[],d:[],s:[]}  entry: {n,grams,k,p,f,c (на 100 г), g}
+    recipes:[]};    // {n, ings:[...], cooked, portions, per100:{k,p,f,c}}
+}
+var state = {profiles:[newProfile("Профил 1")], cur:0};
+(function load(){
+  var raw = stGet("kalbalans");
+  if(raw){ try{
+    var s=JSON.parse(raw);
+    if(s && s.profiles && s.profiles.length){ state=s; }
+    else if(s){ // миграция от стария формат (една сметка)
+      var p=newProfile("Профил 1");
+      if(s.goal) p.goal=s.goal;
+      if(s.profile) p.prof=s.profile;
+      if(s.days) p.days=s.days;
+      if(s.recipes) p.recipes=s.recipes;
+      state={profiles:[p], cur:0};
+    }
+  }catch(e){} }
+  if(!(state.cur>=0 && state.cur<state.profiles.length)) state.cur=0;
+})();
+function P(){ return state.profiles[state.cur]; }
+function save(){ stSet("kalbalans", JSON.stringify(state)); }
+/* молба към браузъра да пази данните трайно (срещу автоматично изчистване) */
+try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+
+/* ---------- дати ---------- */
+var curDate = new Date();
+function dkey(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+var DOW=["нд","пн","вт","ср","чт","пт","сб"], MON=["яну","фев","мар","апр","май","юни","юли","авг","сеп","окт","ное","дек"];
+function dlabel(d){
+  var t=new Date();
+  if(dkey(d)===dkey(t)) return "Днес, "+d.getDate()+" "+MON[d.getMonth()];
+  var y=new Date(t); y.setDate(t.getDate()-1);
+  if(dkey(d)===dkey(y)) return "Вчера, "+d.getDate()+" "+MON[d.getMonth()];
+  return DOW[d.getDay()]+", "+d.getDate()+" "+MON[d.getMonth()]+" "+d.getFullYear();
+}
+function dayData(){
+  var k=dkey(curDate);
+  if(!P().days[k]) P().days[k]={b:[],l:[],d:[],s:[]};
+  return P().days[k];
+}
+
+/* ---------- помощни ---------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"]/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[ch];}); }
+function r1(x){ return Math.round(x*10)/10; }
+function toast(msg){
+  var t=$("toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove("show");},1800);
+}
+var MEALS=[["b","Закуска"],["l","Обяд"],["d","Вечеря"],["s","Междинно"]];
+var GBADGE={bg:'<span class="badge b-bg">БГ</span>',gr:'<span class="badge b-gr">ГР</span>',
+  tr:'<span class="badge b-tr">ТР</span>',pr:'<span class="badge b-pr">Продукт</span>',my:'<span class="badge b-my">Моя</span>'};
+
+/* ---------- обобщение за деня ---------- */
+function totals(entries){
+  var t={k:0,p:0,f:0,c:0};
+  entries.forEach(function(e){
+    var m=e.grams/100;
+    t.k+=e.k*m; t.p+=e.p*m; t.f+=e.f*m; t.c+=e.c*m;
+  });
+  return t;
+}
+function dayTotals(){
+  var d=dayData(), t={k:0,p:0,f:0,c:0};
+  MEALS.forEach(function(m){
+    var mt=totals(d[m[0]]);
+    t.k+=mt.k; t.p+=mt.p; t.f+=mt.f; t.c+=mt.c;
+  });
+  return t;
+}
+function renderSummary(){
+  var t=dayTotals(), g=P().goal;
+  var pct=Math.min(100, t.k/g.kcal*100);
+  var left=g.kcal-t.k;
+  function mbar(cls,label,val,goal){
+    var p=Math.min(100, goal>0? val/goal*100:0);
+    return '<div class="macro '+cls+'"><div class="ml"><span>'+label+'</span><span>'+Math.round(val)+' / '+goal+' г</span></div>'+
+      '<div class="bar"><i style="width:'+p+'%"'+(val>goal?' class="over"':'')+'></i></div></div>';
+  }
+  $("summary").innerHTML =
+    '<div class="kcalrow"><div class="big">'+Math.round(t.k)+' <span>/ '+g.kcal+' ккал</span></div>'+
+    '<div class="left">'+(left>=0? "остават "+Math.round(left) : "надвишени с "+Math.round(-left))+' ккал</div></div>'+
+    '<div class="bar"><i style="width:'+pct+'%"'+(t.k>g.kcal?' class="over"':'')+'></i></div>'+
+    '<div class="macros">'+mbar("p","Белт.",t.p,g.p)+mbar("f","Мазн.",t.f,g.f)+mbar("c","Въгл.",t.c,g.c)+'</div>';
+  $("dtext").textContent = dlabel(curDate);
+}
+
+/* ---------- дневник ---------- */
+function renderDiary(){
+  var d=dayData(), html="";
+  MEALS.forEach(function(m){
+    var key=m[0], name=m[1], list=d[key], mt=totals(list);
+    html+='<div class="mealcard"><div class="mealhead"><h3>'+name+'</h3>'+
+      '<div style="display:flex;align-items:center"><span class="mk">'+Math.round(mt.k)+' ккал</span>'+
+      '<button class="addbtn" data-meal="'+key+'">+</button></div></div>';
+    if(!list.length) html+='<div class="empty">Няма добавени храни</div>';
+    list.forEach(function(e,i){
+      var mlt=e.grams/100;
+      html+='<div class="entry"><div><div class="en">'+esc(e.n)+'</div>'+
+        '<div class="eg">'+e.grams+' г · Б '+r1(e.p*mlt)+' / М '+r1(e.f*mlt)+' / В '+r1(e.c*mlt)+' г</div></div>'+
+        '<div style="display:flex;align-items:center;gap:2px"><span class="ek">'+Math.round(e.k*mlt)+'</span>'+
+        '<button class="del" data-meal="'+key+'" data-i="'+i+'">✕</button></div></div>';
+    });
+    html+='</div>';
+  });
+  $("view-diary").innerHTML=html;
+  $("view-diary").querySelectorAll(".addbtn").forEach(function(b){
+    b.onclick=function(){ pendingMeal=b.dataset.meal; showView("search"); $("q").focus(); };
+  });
+  $("view-diary").querySelectorAll(".del").forEach(function(b){
+    b.onclick=function(){
+      dayData()[b.dataset.meal].splice(+b.dataset.i,1);
+      save(); renderDiary(); renderSummary();
+    };
+  });
+  renderSummary();
+}
+
+/* ---------- търсене ---------- */
+var curG="all", curCat="all", pendingMeal=null;
+var CATS_BY_G={
+  all:["всички","супа","основно","скара","салата","разядка","тестено","десерт","зеленчук","плод","месо","риба","млечно","зърнени","ядки","напитка"],
+  bg:["всички","супа","основно","скара","салата","разядка","тестено","десерт"],
+  gr:["всички","супа","основно","скара","салата","разядка","тестено","десерт","млечно"],
+  tr:["всички","супа","основно","скара","салата","разядка","тестено","десерт","напитка"],
+  pr:["всички","зеленчук","плод","месо","риба","млечно","зърнени","ядки","напитка","друго"],
+  my:["всички"]
+};
+function myFoods(){
+  return P().recipes.map(function(r){
+    return {n:r.n, g:"my", t:"рецепта", k:r.per100.k, p:r.per100.p, f:r.per100.f, c:r.per100.c, _rec:r};
+  });
+}
+function allFoods(){ return FOODS.concat(myFoods()); }
+function norm(s){ return (s||"").toLowerCase().replace(/ъ/g,"а"); }
+function renderCats(){
+  var cats=CATS_BY_G[curG]||CATS_BY_G.all;
+  $("cats").innerHTML=cats.map(function(c){
+    var v=(c==="всички")?"all":c;
+    return '<button class="chip'+(curCat===v?" on":"")+'" data-c="'+v+'">'+c+'</button>';
+  }).join("");
+  $("cats").querySelectorAll(".chip").forEach(function(b){
+    b.onclick=function(){ curCat=b.dataset.c; renderCats(); renderResults(); };
+  });
+}
+function renderResults(){
+  var q=norm($("q").value.trim());
+  var list=allFoods().filter(function(f){
+    if(curG!=="all" && f.g!==curG) return false;
+    if(curCat!=="all" && f.t!==curCat) return false;
+    if(!q) return true;
+    return norm(f.n).indexOf(q)>=0 || norm(f.alt).indexOf(q)>=0;
+  });
+  if(!q) list=list.slice(0,60);
+  else list.sort(function(a,b){ return norm(a.n).indexOf(q)-norm(b.n).indexOf(q); });
+  $("results").innerHTML = list.length? list.map(function(f,i){
+    return '<div class="fitem" data-i="'+i+'"><div><div class="fn">'+(GBADGE[f.g]||"")+esc(f.n)+'</div>'+
+      '<div class="fs">Б '+f.p+' · М '+f.f+' · В '+f.c+' г (на 100 г)</div></div>'+
+      '<div class="fk">'+f.k+' <small>ккал</small></div></div>';
+  }).join("") : '<div class="empty" style="text-align:center;padding:30px">Нищо не е намерено. Опитайте с друга дума или съставете ястието като рецепта.</div>';
+  var items=$("results").querySelectorAll(".fitem");
+  items.forEach(function(el){
+    el.onclick=function(){ openAdd(list[+el.dataset.i]); };
+  });
+}
+
+/* ---------- модал за добавяне ---------- */
+function openAdd(food){
+  var meal = pendingMeal || guessMeal();
+  var html='<div class="overlay" id="ovl"><div class="sheet">'+
+    '<h3>'+(GBADGE[food.g]||"")+esc(food.n)+'</h3>'+
+    '<div class="sub">'+food.k+' ккал · Б '+food.p+' · М '+food.f+' · В '+food.c+' г — на 100 г</div>'+
+    '<div class="gramrow"><input id="grams" type="number" inputmode="numeric" value="100" min="1" max="3000"><span>грама</span></div>'+
+    '<div class="quick">'+[50,100,150,200,250,300,400].map(function(g){
+      return '<button data-g="'+g+'">'+g+' г</button>';}).join("")+'</div>'+
+    '<div class="calcbox" id="calcbox"></div>'+
+    '<div class="mealsel" id="mealsel">'+MEALS.map(function(m){
+      return '<button data-m="'+m[0]+'"'+(m[0]===meal?' class="on"':'')+'>'+m[1]+'</button>';}).join("")+'</div>'+
+    '<button class="primary" id="doadd">Добави в дневника</button>'+
+    '<button class="ghost" id="cancel">Отказ</button>'+
+    '</div></div>';
+  $("modal").innerHTML=html;
+  var selMeal=meal;
+  function upd(){
+    var g=+$("grams").value||0, m=g/100;
+    $("calcbox").innerHTML='<b>'+Math.round(food.k*m)+' ккал</b> за '+g+' г'+
+      '<div class="cm"><span>Белтъчини '+r1(food.p*m)+' г</span><span>Мазнини '+r1(food.f*m)+' г</span><span>Въглехидрати '+r1(food.c*m)+' г</span></div>';
+  }
+  upd();
+  $("grams").oninput=upd;
+  $("modal").querySelectorAll(".quick button").forEach(function(b){
+    b.onclick=function(){ $("grams").value=b.dataset.g; upd(); };
+  });
+  $("mealsel").querySelectorAll("button").forEach(function(b){
+    b.onclick=function(){
+      selMeal=b.dataset.m;
+      $("mealsel").querySelectorAll("button").forEach(function(x){x.classList.remove("on");});
+      b.classList.add("on");
+    };
+  });
+  $("cancel").onclick=close;
+  $("ovl").onclick=function(e){ if(e.target.id==="ovl") close(); };
+  $("doadd").onclick=function(){
+    var g=+$("grams").value;
+    if(!(g>0)){ toast("Въведете грамаж"); return; }
+    dayData()[selMeal].push({n:food.n, grams:g, k:food.k, p:food.p, f:food.f, c:food.c, g:food.g});
+    save(); close(); pendingMeal=null;
+    showView("diary");
+    toast("Добавено: "+food.n);
+  };
+  function close(){ $("modal").innerHTML=""; }
+}
+function guessMeal(){
+  var h=new Date().getHours();
+  if(h<11) return "b"; if(h<15) return "l"; if(h<18) return "s"; return "d";
+}
+
+/* ---------- рецепти ---------- */
+var recIngs=[], recEditIdx=-1, recName="", recCooked="", recPortions="4";
+function renderRecipes(){
+  var html='<div class="reccard"><h3 style="font-size:15px">Ново ястие по рецепта</h3>'+
+    '<span class="lbl">Име на ястието</span><input type="text" id="recname" placeholder="напр. Мусака на мама" value="'+esc(recName)+'">'+
+    '<span class="lbl">Продукти</span><div id="reclist">'+
+    (recIngs.length? recIngs.map(function(ing,i){
+      return '<div class="ing"><span>'+esc(ing.n)+' — '+ing.grams+' г</span>'+
+        '<span>'+Math.round(ing.k*ing.grams/100)+' ккал <button class="del" data-i="'+i+'">✕</button></span></div>';
+    }).join("") : '<div class="empty" style="padding:8px 0">Добавете продукти от бутона по-долу</div>')+'</div>'+
+    '<button class="primary" style="margin-top:10px;background:var(--accent2);color:var(--accent)" id="addIng">+ Добави продукт</button>'+
+    '<div class="row2" style="margin-top:12px"><div><span class="lbl">Тегло след готвене (г)</span>'+
+    '<input type="number" id="cooked" inputmode="numeric" placeholder="по избор" value="'+esc(recCooked)+'"></div>'+
+    '<div><span class="lbl">Брой порции</span><input type="number" id="portions" inputmode="numeric" value="'+esc(recPortions)+'"></div></div>'+
+    '<div class="calcbox" id="rectotals"></div>'+
+    '<button class="primary" id="recsave" style="margin-top:6px">Запази рецептата</button>'+
+    (recIngs.length? '<button class="ghost" id="recclear">Изчисти</button>':"")+
+    '</div>';
+  // списък със запазени рецепти
+  if(P().recipes.length){
+    html+='<div class="reccard"><h3 style="font-size:15px">Моите рецепти</h3>';
+    P().recipes.forEach(function(r,i){
+      html+='<div class="ing"><div><div>'+esc(r.n)+'</div>'+
+        '<div class="eg" style="font-size:12px;color:var(--muted)">'+r.per100.k+' ккал/100 г · порция ≈ '+r.portionG+' г ('+Math.round(r.per100.k*r.portionG/100)+' ккал)</div></div>'+
+        '<span><button class="del" data-add="'+i+'" title="добави в дневника" style="color:var(--accent);font-size:15px">＋</button>'+
+        '<button class="del" data-del="'+i+'">✕</button></span></div>';
+    });
+    html+='<div class="empty" style="padding:8px 0 0">Рецептите се появяват и в търсенето (филтър „Мои рецепти“).</div></div>';
+  }
+  $("view-recipes").innerHTML=html;
+  updRecTotals();
+  $("recname").oninput=function(){ recName=this.value; };
+  $("cooked").oninput=function(){ recCooked=this.value; updRecTotals(); };
+  $("portions").oninput=function(){ recPortions=this.value; updRecTotals(); };
+  $("addIng").onclick=openIngPicker;
+  $("recsave").onclick=saveRecipe;
+  if($("recclear")) $("recclear").onclick=function(){ recIngs=[]; recEditIdx=-1; recName=""; recCooked=""; recPortions="4"; renderRecipes(); };
+  $("view-recipes").querySelectorAll("[data-i]").forEach(function(b){
+    b.onclick=function(){ recIngs.splice(+b.dataset.i,1); renderRecipes(); };
+  });
+  $("view-recipes").querySelectorAll("[data-del]").forEach(function(b){
+    b.onclick=function(){
+      if(confirm("Изтриване на рецептата?")){ P().recipes.splice(+b.dataset.del,1); save(); renderRecipes(); }
+    };
+  });
+  $("view-recipes").querySelectorAll("[data-add]").forEach(function(b){
+    b.onclick=function(){
+      var r=P().recipes[+b.dataset.add];
+      openAdd({n:r.n,g:"my",t:"рецепта",k:r.per100.k,p:r.per100.p,f:r.per100.f,c:r.per100.c});
+    };
+  });
+}
+function recRaw(){
+  var t={k:0,p:0,f:0,c:0,w:0};
+  recIngs.forEach(function(ing){
+    var m=ing.grams/100;
+    t.k+=ing.k*m; t.p+=ing.p*m; t.f+=ing.f*m; t.c+=ing.c*m; t.w+=ing.grams;
+  });
+  return t;
+}
+function updRecTotals(){
+  var t=recRaw();
+  var cooked=+($("cooked")&&$("cooked").value)||t.w;
+  var portions=+($("portions")&&$("portions").value)||1;
+  if(!recIngs.length){ $("rectotals").innerHTML="Общо: 0 ккал"; return; }
+  var per100k=t.k/cooked*100;
+  $("rectotals").innerHTML='<b>Общо: '+Math.round(t.k)+' ккал</b> ('+t.w+' г продукти'+(cooked!==t.w?", "+cooked+" г готово":"")+')'+
+    '<div class="cm"><span>на 100 г: '+Math.round(per100k)+' ккал</span>'+
+    '<span>порция ('+Math.round(cooked/portions)+' г): '+Math.round(t.k/portions)+' ккал</span></div>';
+}
+function saveRecipe(){
+  var name=($("recname").value||"").trim();
+  if(!name){ toast("Дайте име на рецептата"); return; }
+  if(!recIngs.length){ toast("Добавете поне един продукт"); return; }
+  var t=recRaw();
+  var cooked=+$("cooked").value||t.w;
+  var portions=+$("portions").value||1;
+  var rec={n:name, ings:recIngs.slice(), cooked:cooked, portions:portions,
+    portionG:Math.round(cooked/portions),
+    per100:{k:Math.round(t.k/cooked*100), p:r1(t.p/cooked*100), f:r1(t.f/cooked*100), c:r1(t.c/cooked*100)}};
+  if(recEditIdx>=0) P().recipes[recEditIdx]=rec; else P().recipes.push(rec);
+  recIngs=[]; recEditIdx=-1; recName=""; recCooked=""; recPortions="4";
+  save(); renderRecipes(); toast("Рецептата е запазена");
+}
+function openIngPicker(){
+  var html='<div class="overlay" id="ovl2"><div class="sheet">'+
+    '<h3>Добави продукт</h3>'+
+    '<input id="q2" type="search" placeholder="Търси продукт…" style="width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;font-size:16px;margin:10px 0;outline:none">'+
+    '<div id="res2" style="max-height:40vh;overflow-y:auto"></div>'+
+    '<button class="ghost" id="cancel2">Затвори</button></div></div>';
+  $("modal").innerHTML=html;
+  function res(){
+    var q=norm($("q2").value.trim());
+    var list=FOODS.filter(function(f){
+      if(!q) return f.g==="pr";
+      return norm(f.n).indexOf(q)>=0 || norm(f.alt).indexOf(q)>=0;
+    }).slice(0,40);
+    $("res2").innerHTML=list.map(function(f,i){
+      return '<div class="fitem" data-i="'+i+'" style="box-shadow:none;border:1px solid var(--line)">'+
+        '<div><div class="fn">'+esc(f.n)+'</div><div class="fs">'+f.k+' ккал/100 г</div></div><div class="fk">›</div></div>';
+    }).join("");
+    $("res2").querySelectorAll(".fitem").forEach(function(el){
+      el.onclick=function(){
+        var f=list[+el.dataset.i];
+        var g=prompt("Колко грама „"+f.n+"“?", "100");
+        if(g===null) return;
+        g=+g;
+        if(!(g>0)){ toast("Невалиден грамаж"); return; }
+        recIngs.push({n:f.n, grams:g, k:f.k, p:f.p, f:f.f, c:f.c});
+        $("modal").innerHTML="";
+        renderRecipes();
+      };
+    });
+  }
+  res();
+  $("q2").oninput=res;
+  $("q2").focus();
+  $("cancel2").onclick=function(){ $("modal").innerHTML=""; };
+  $("ovl2").onclick=function(e){ if(e.target.id==="ovl2") $("modal").innerHTML=""; };
+}
+
+/* ---------- цели ---------- */
+function renderGoals(){
+  var g=P().goal, pf=P().prof;
+  var html='<div class="goalcard"><h3>Дневни цели</h3>'+
+    '<div class="row2"><div class="field"><label>Калории (ккал)</label><input id="gk" type="number" inputmode="numeric" value="'+g.kcal+'"></div>'+
+    '<div class="field"><label>Белтъчини (г)</label><input id="gp" type="number" inputmode="numeric" value="'+g.p+'"></div></div>'+
+    '<div class="row2"><div class="field"><label>Мазнини (г)</label><input id="gf" type="number" inputmode="numeric" value="'+g.f+'"></div>'+
+    '<div class="field"><label>Въглехидрати (г)</label><input id="gc" type="number" inputmode="numeric" value="'+g.c+'"></div></div>'+
+    '<button class="primary" id="gsave">Запази целите</button></div>';
+
+  html+='<div class="goalcard"><h3>Калкулатор на нужди (Mifflin-St Jeor)</h3>'+
+    '<div class="field"><label>Пол</label><div class="seg"><button id="sm"'+(pf.sex==="m"?' class="on"':'')+'>Мъж</button><button id="sf"'+(pf.sex==="f"?' class="on"':'')+'>Жена</button></div></div>'+
+    '<div class="row2"><div class="field"><label>Възраст</label><input id="page" type="number" inputmode="numeric" value="'+pf.age+'"></div>'+
+    '<div class="field"><label>Ръст (см)</label><input id="ph" type="number" inputmode="numeric" value="'+pf.h+'"></div></div>'+
+    '<div class="row2"><div class="field"><label>Тегло (кг)</label><input id="pw" type="number" inputmode="numeric" value="'+pf.w+'"></div>'+
+    '<div class="field"><label>Активност</label><select id="pact">'+
+      '<option value="1.2"'+(pf.act==1.2?" selected":"")+'>Ниска (седяща)</option>'+
+      '<option value="1.4"'+(pf.act==1.4?" selected":"")+'>Лека (1-3 трен./седм.)</option>'+
+      '<option value="1.6"'+(pf.act==1.6?" selected":"")+'>Средна (3-5 трен.)</option>'+
+      '<option value="1.8"'+(pf.act==1.8?" selected":"")+'>Висока (6-7 трен.)</option></select></div></div>'+
+    '<div class="field"><label>Цел</label><select id="paim">'+
+      '<option value="-500"'+(pf.aim==-500?" selected":"")+'>Отслабване (−500 ккал)</option>'+
+      '<option value="-250"'+(pf.aim==-250?" selected":"")+'>Леко отслабване (−250 ккал)</option>'+
+      '<option value="0"'+(pf.aim==0?" selected":"")+'>Поддържане</option>'+
+      '<option value="300"'+(pf.aim==300?" selected":"")+'>Качване на мускулна маса (+300 ккал)</option></select></div>'+
+    '<div class="calcbox" id="calcres"></div>'+
+    '<button class="primary" id="applycalc">Приложи като цел</button></div>';
+
+  // профили
+  html+='<div class="goalcard"><h3>Профили</h3>';
+  state.profiles.forEach(function(pr,i){
+    html+='<div class="profitem"><span'+(i===state.cur?' class="cur"':'')+'>👤 '+esc(pr.name)+(i===state.cur?" (активен)":"")+'</span>'+
+      '<span style="display:flex;gap:5px">'+
+      (i!==state.cur?'<button data-sel="'+i+'">избери</button>':'')+
+      '<button data-ren="'+i+'">преименувай</button>'+
+      (state.profiles.length>1?'<button data-rmp="'+i+'">изтрий</button>':'')+
+      '</span></div>';
+  });
+  html+='<button class="primary" id="addprof" style="margin-top:10px;background:var(--accent2);color:var(--accent)">+ Нов профил</button>'+
+    '<div class="empty" style="padding:8px 0 0">Всеки профил има отделен дневник, цели и рецепти. Историята се пази неограничено (и след година), докато не изтриете данните на браузъра.</div></div>';
+
+  // резервно копие
+  html+='<div class="goalcard"><h3>Резервно копие</h3>'+
+    '<button class="primary" id="expdata" style="background:var(--accent2);color:var(--accent)">⬇ Запази всичко във файл</button>'+
+    '<button class="primary" id="impbtn" style="margin-top:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line)">⬆ Възстанови от файл</button>'+
+    '<input type="file" id="impfile" accept=".json,application/json" class="hidden">'+
+    '<div class="empty" style="padding:8px 0 0">Копието съдържа всички профили, дневници и рецепти. Правете го от време на време — пази историята дори при смяна или изчистване на телефона.</div></div>';
+
+  $("view-goals").innerHTML=html;
+
+  // управление на профили
+  $("view-goals").querySelectorAll("[data-sel]").forEach(function(b){
+    b.onclick=function(){ state.cur=+b.dataset.sel; save(); renderAll(); toast("Активен профил: "+P().name); };
+  });
+  $("view-goals").querySelectorAll("[data-ren]").forEach(function(b){
+    b.onclick=function(){
+      var i=+b.dataset.ren;
+      var nm=prompt("Ново име на профила:", state.profiles[i].name);
+      if(nm && nm.trim()){ state.profiles[i].name=nm.trim(); save(); renderGoals(); renderProfBtn(); }
+    };
+  });
+  $("view-goals").querySelectorAll("[data-rmp]").forEach(function(b){
+    b.onclick=function(){
+      var i=+b.dataset.rmp;
+      if(!confirm("Изтриване на профил „"+state.profiles[i].name+"“ и цялата му история?")) return;
+      state.profiles.splice(i,1);
+      if(state.cur>=state.profiles.length) state.cur=0;
+      save(); renderAll();
+    };
+  });
+  $("addprof").onclick=function(){
+    var nm=prompt("Име на новия профил:", "Профил "+(state.profiles.length+1));
+    if(nm===null) return;
+    state.profiles.push(newProfile((nm||"").trim()||("Профил "+(state.profiles.length+1))));
+    state.cur=state.profiles.length-1;
+    save(); renderAll(); toast("Създаден профил: "+P().name);
+  };
+
+  // експорт / импорт
+  $("expdata").onclick=function(){
+    var blob=new Blob([JSON.stringify(state,null,1)],{type:"application/json"});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="kalbalans-kopie-"+dkey(new Date())+".json";
+    document.body.appendChild(a); a.click(); a.remove();
+    toast("Копието е запазено");
+  };
+  $("impbtn").onclick=function(){ $("impfile").click(); };
+  $("impfile").onchange=function(){
+    var f=this.files[0]; if(!f) return;
+    var rd=new FileReader();
+    rd.onload=function(){
+      try{
+        var s=JSON.parse(rd.result);
+        if(!(s && s.profiles && s.profiles.length)) throw 0;
+        if(!confirm("Възстановяването ще замени текущите данни с тези от файла. Продължаване?")) return;
+        state=s;
+        if(!(state.cur>=0 && state.cur<state.profiles.length)) state.cur=0;
+        save(); renderAll(); toast("Данните са възстановени");
+      }catch(e){ toast("Невалиден файл с копие"); }
+    };
+    rd.readAsText(f);
+    this.value="";
+  };
+
+  function calc(){
+    var sex=$("sm").classList.contains("on")?"m":"f";
+    var age=+$("page").value||30, h=+$("ph").value||170, w=+$("pw").value||70;
+    var act=+$("pact").value, aim=+$("paim").value;
+    var bmr = 10*w + 6.25*h - 5*age + (sex==="m"?5:-161);
+    var tdee = bmr*act + aim;
+    tdee=Math.max(1200, Math.round(tdee/10)*10);
+    var prot=Math.round(w*1.8), fat=Math.round(tdee*0.28/9), carb=Math.round((tdee-prot*4-fat*9)/4);
+    $("calcres").innerHTML='<b>'+tdee+' ккал/ден</b><div class="cm"><span>Б '+prot+' г</span><span>М '+fat+' г</span><span>В '+carb+' г</span></div>';
+    return {sex:sex,age:age,h:h,w:w,act:act,aim:aim,kcal:tdee,p:prot,f:fat,c:carb};
+  }
+  calc();
+  ["page","ph","pw","pact","paim"].forEach(function(id){ $(id).oninput=calc; $(id).onchange=calc; });
+  $("sm").onclick=function(){ $("sm").classList.add("on"); $("sf").classList.remove("on"); calc(); };
+  $("sf").onclick=function(){ $("sf").classList.add("on"); $("sm").classList.remove("on"); calc(); };
+  $("gsave").onclick=function(){
+    P().goal={kcal:+$("gk").value||2000, p:+$("gp").value||100, f:+$("gf").value||70, c:+$("gc").value||250};
+    save(); renderSummary(); toast("Целите са запазени");
+  };
+  $("applycalc").onclick=function(){
+    var r=calc();
+    P().prof={sex:r.sex,age:r.age,h:r.h,w:r.w,act:r.act,aim:r.aim};
+    P().goal={kcal:r.kcal,p:r.p,f:r.f,c:r.c};
+    save(); renderGoals(); renderSummary(); toast("Целта е обновена: "+r.kcal+" ккал");
+  };
+}
+
+/* ---------- статистика ---------- */
+function totalsOf(dd){
+  var t={k:0,p:0,f:0,c:0};
+  if(!dd) return t;
+  MEALS.forEach(function(m){
+    var mt=totals(dd[m[0]]||[]);
+    t.k+=mt.k; t.p+=mt.p; t.f+=mt.f; t.c+=mt.c;
+  });
+  return t;
+}
+function renderStats(){
+  var days=P().days, goal=P().goal, today=new Date();
+  // последни 7 дни
+  var week=[], maxv=goal.kcal;
+  for(var i=6;i>=0;i--){
+    var d=new Date(today); d.setDate(today.getDate()-i);
+    var t=totalsOf(days[dkey(d)]);
+    week.push({lbl:DOW[d.getDay()], v:t.k});
+    if(t.k>maxv) maxv=t.k;
+  }
+  var cols=week.map(function(w){
+    var h=Math.round(w.v/maxv*100);
+    return '<div class="colw"><div class="cv">'+(w.v?Math.round(w.v):"–")+'</div>'+
+      '<i style="height:'+h+'%"'+(w.v>goal.kcal?' class="over"':'')+'></i><div class="cl">'+w.lbl+'</div></div>';
+  }).join("");
+  // средни стойности за период
+  function avgOver(nDays){
+    var s={k:0,p:0,f:0,c:0}, cnt=0;
+    for(var i=0;i<nDays;i++){
+      var d=new Date(today); d.setDate(today.getDate()-i);
+      var t=totalsOf(days[dkey(d)]);
+      if(t.k>0){ s.k+=t.k; s.p+=t.p; s.f+=t.f; s.c+=t.c; cnt++; }
+    }
+    return cnt? {k:s.k/cnt,p:s.p/cnt,f:s.f/cnt,c:s.c/cnt,cnt:cnt} : null;
+  }
+  function avgRow(label,a){
+    if(!a) return '<div class="statrow"><span>'+label+'</span><span class="sm2">няма данни</span></div>';
+    return '<div class="statrow"><span>'+label+' <span class="sm2">('+a.cnt+' дни с данни)</span></span>'+
+      '<span class="sv">'+Math.round(a.k)+' ккал <span class="sm2">Б '+Math.round(a.p)+' М '+Math.round(a.f)+' В '+Math.round(a.c)+'</span></span></div>';
+  }
+  // месечен преглед — последните 12 месеца
+  var months={};
+  Object.keys(days).forEach(function(k){
+    var t=totalsOf(days[k]);
+    if(t.k<=0) return;
+    var mk=k.slice(0,7);
+    if(!months[mk]) months[mk]={k:0,cnt:0};
+    months[mk].k+=t.k; months[mk].cnt++;
+  });
+  var mkeys=Object.keys(months).sort().reverse().slice(0,12);
+  var mrows=mkeys.map(function(mk){
+    var m=months[mk], y=mk.slice(0,4), mi=+mk.slice(5,7)-1;
+    return '<div class="statrow"><span>'+MON[mi]+' '+y+' <span class="sm2">('+m.cnt+' дни)</span></span>'+
+      '<span class="sv">ср. '+Math.round(m.k/m.cnt)+' ккал/ден</span></div>';
+  }).join("") || '<div class="empty">Още няма записани хранения.</div>';
+  var totalDays=Object.keys(days).filter(function(k){return totalsOf(days[k]).k>0;}).length;
+
+  $("view-stats").innerHTML=
+    '<div class="statcard"><h3>Последните 7 дни — '+esc(P().name)+'</h3>'+
+    '<div class="cols">'+cols+'</div>'+
+    '<div class="empty" style="padding:6px 0 0">Цел: '+goal.kcal+' ккал/ден. Червено = над целта.</div></div>'+
+    '<div class="statcard"><h3>Средно на ден</h3>'+
+    avgRow("Последните 7 дни",avgOver(7))+
+    avgRow("Последните 30 дни",avgOver(30))+
+    avgRow("Последните 365 дни",avgOver(365))+'</div>'+
+    '<div class="statcard"><h3>По месеци (до 12 назад)</h3>'+mrows+
+    '<div class="empty" style="padding:8px 0 0">Общо записани дни: '+totalDays+'. Историята се пази без ограничение.</div></div>';
+}
+
+/* ---------- профилен бутон в заглавието ---------- */
+function renderProfBtn(){
+  $("profbtn").textContent="👤 "+P().name;
+}
+$("profbtn").onclick=function(){
+  var html='<div class="overlay" id="ovl3"><div class="sheet"><h3>Кой ползва приложението?</h3><div style="margin-top:10px">'+
+    state.profiles.map(function(pr,i){
+      return '<div class="fitem" data-i="'+i+'" style="box-shadow:none;border:1px solid '+(i===state.cur?'var(--accent)':'var(--line)')+'">'+
+        '<div class="fn">👤 '+esc(pr.name)+'</div>'+(i===state.cur?'<div class="fk" style="color:var(--accent)">✓</div>':'')+'</div>';
+    }).join("")+'</div>'+
+    '<button class="primary" id="addprof2" style="background:var(--accent2);color:var(--accent)">+ Нов профил</button>'+
+    '<button class="ghost" id="cancel3">Затвори</button></div></div>';
+  $("modal").innerHTML=html;
+  $("modal").querySelectorAll(".fitem").forEach(function(el){
+    el.onclick=function(){
+      state.cur=+el.dataset.i; save(); $("modal").innerHTML="";
+      renderAll(); toast("Активен профил: "+P().name);
+    };
+  });
+  $("addprof2").onclick=function(){
+    var nm=prompt("Име на новия профил:", "Профил "+(state.profiles.length+1));
+    if(nm===null) return;
+    state.profiles.push(newProfile((nm||"").trim()||("Профил "+(state.profiles.length+1))));
+    state.cur=state.profiles.length-1;
+    save(); $("modal").innerHTML=""; renderAll(); toast("Създаден профил: "+P().name);
+  };
+  $("cancel3").onclick=function(){ $("modal").innerHTML=""; };
+  $("ovl3").onclick=function(e){ if(e.target.id==="ovl3") $("modal").innerHTML=""; };
+};
+
+function renderAll(){
+  renderProfBtn();
+  renderDiary();
+  var visible=VIEWS.filter(function(v){ return !$("view-"+v).classList.contains("hidden"); })[0]||"diary";
+  showView(visible);
+}
+
+/* ---------- навигация ---------- */
+var VIEWS=["diary","search","recipes","stats","goals"];
+function showView(v){
+  VIEWS.forEach(function(x){
+    $("view-"+x).classList.toggle("hidden", x!==v);
+    $("nav-"+x).classList.toggle("on", x===v);
+  });
+  var showDate = (v==="diary");
+  $("datebar").style.display = showDate? "flex":"none";
+  $("summary").style.display = (v==="diary")? "block":"none";
+  if(v==="diary") renderDiary();
+  if(v==="search") renderResults();
+  if(v==="recipes") renderRecipes();
+  if(v==="stats") renderStats();
+  if(v==="goals") renderGoals();
+}
+VIEWS.forEach(function(v){ $("nav-"+v).onclick=function(){ showView(v); }; });
+$("dprev").onclick=function(){ curDate.setDate(curDate.getDate()-1); renderDiary(); };
+$("dnext").onclick=function(){ curDate.setDate(curDate.getDate()+1); renderDiary(); };
+/* календар за избор на произволна дата */
+$("dlabel").onclick=function(){
+  var dp=$("dpick");
+  dp.value=dkey(curDate);
+  try{ dp.showPicker(); }catch(e){ dp.click(); }
+};
+$("dpick").onchange=function(){
+  if(!this.value) return;
+  var parts=this.value.split("-");
+  curDate=new Date(+parts[0], +parts[1]-1, +parts[2], 12);
+  renderDiary();
+};
+$("q").oninput=renderResults;
+$("cuisines").querySelectorAll(".chip").forEach(function(b){
+  b.onclick=function(){
+    curG=b.dataset.g; curCat="all";
+    $("cuisines").querySelectorAll(".chip").forEach(function(x){x.classList.remove("on");});
+    b.classList.add("on");
+    renderCats(); renderResults();
+  };
+});
+
+/* ---------- старт ---------- */
+renderCats();
+renderProfBtn();
+renderDiary();
+showView("diary");
+
+/* service worker за офлайн режим */
+if("serviceWorker" in navigator && location.protocol==="https:"){
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+}
+})();
+</script>
+</body></html>
